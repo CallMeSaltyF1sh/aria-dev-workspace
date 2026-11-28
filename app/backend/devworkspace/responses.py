@@ -203,6 +203,7 @@ class PromptOutput(PromptSummary, PromptPreview):
 class VlmRunSummary(BaseModel):
     id: str
     created_at: str
+    mode: str = "slide"
     settings: dict[str, Any]
     seconds: float
     counts: dict[str, int]

@@ -42,6 +42,49 @@ def render(value, garment, n, step, target):
     )
 
 
+def render_coarse(value, garment, duration_s, n, step):
+    context = value["context"].format(garment=garment)
+    guidance = value["guidance"].format(garment=garment)
+    return f"""{context}
+The full recording ({duration_s:.1f} s total) is shown as {n} frames in chronological order, sampled every {step:g} s. Each frame is preceded by its timestamp.
+
+Dressing phases:
+{value['phases']}
+
+Labelling guidance:
+{guidance}
+(Apply the phase criteria above to segment the full timeline from 0.0 s to {duration_s:.1f} s into contiguous phases rather than a single TARGET frame. Use the global progression from start to finish so brief hand adjustments are not mistaken for whole-phase reversals. Adjacent segments must have different labels and cover [0.0, {duration_s:.1f}] without gaps.)
+
+Return only a JSON object in this format:
+{{"segments": [
+  {{"label": "P0" | "P1" | "P2" | "P3" | "P4" | "unclear",
+    "start_s": <number>,
+    "end_s": <number>,
+    "reason": "<one short sentence summarizing the visible action in this segment>"}}
+]}}"""
+
+
+def render_boundary(value, garment, from_label, to_label, approx_s, w0_s, w1_s, n):
+    context = value["context"].format(garment=garment)
+    guidance = value["guidance"].format(garment=garment)
+    return f"""{context}
+
+Dressing phases:
+{value['phases']}
+
+Labelling guidance:
+{guidance}
+
+In the full-video overview, the action transitions from {from_label} to {to_label} near t={approx_s:.1f} s.
+Below are {n} consecutive high-rate frames every 0.1 s from t={w0_s:.1f} s to t={w1_s:.1f} s.
+
+Identify the exact timestamp (at 0.1 s precision, chosen from the frame timestamps shown below) of the FIRST frame where {to_label} begins.
+
+Return only a JSON object in this format:
+{{"transition_s": <number between {w0_s:.1f} and {w1_s:.1f}>,
+  "reason": "<one short sentence describing the exact visual cue at transition_s>"}}"""
+
+
 def check(value):
     for key in EDITABLE:
         text = value.get(key)

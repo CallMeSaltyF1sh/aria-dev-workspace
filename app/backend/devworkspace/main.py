@@ -401,6 +401,7 @@ def vrs_convert(name: str, body: VrsConvertInput):
 
 class VlmInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    mode: Literal["slide", "two_stage"] = "slide"
     model: str = Field(default="qwen3-vl-plus", min_length=1, max_length=200)
     garment: Literal["", "shirt", "jacket"] = ""
     step_ms: Literal[500, 1000, 2000] = 500

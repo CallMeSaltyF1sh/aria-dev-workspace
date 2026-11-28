@@ -1,6 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  IconChevronDown,
+  IconChevronUp,
+  IconPlayerPause,
+  IconPlayerPlay,
+} from '@tabler/icons-react'
 import {
   api,
   time,
@@ -36,6 +42,7 @@ export function VlmPanel({
     queryFn: () => api<PromptSummary[]>('/prompts'),
   })
   const [settings, setSettings] = useState<VlmSettings>({
+    mode: 'two_stage',
     model: '',
     garment: (asset.study.garment as VlmSettings['garment']) || '',
     step_ms: 500,
@@ -47,6 +54,7 @@ export function VlmPanel({
   const [jobId, setJobId] = useState<string | null>(null)
   // ?run=<id> opens that run, e.g. when coming from VLM Tasks.
   const [selected, setSelected] = useState<string | null>(params.get('run'))
+  const [showSetup, setShowSetup] = useState<boolean | null>(null)
   const [error, setError] = useState('')
   const runs = useQuery({
     queryKey: ['vlm-runs', asset.id],
@@ -79,6 +87,8 @@ export function VlmPanel({
     }
   }, [jobId, job.data?.status, job.data?.result?.id, client, asset.id])
   const running = ['queued', 'running'].includes(job.data?.status || '')
+  const hasRuns = !!runs.data?.length
+  const setupOpen = running || (showSetup ?? !hasRuns)
   // A ?run= left over from another recording falls back to the newest run here.
   const runId =
     (selected && runs.data?.some((r) => r.id === selected) ? selected : null) ||
@@ -99,138 +109,192 @@ export function VlmPanel({
       <section className="card">
         <div className="cardHead">
           <h2>Run VLM</h2>
-          <span className="badge">
-            {config.data?.configured
-              ? 'API key configured'
-              : 'AIHUBMIX_API_KEY missing in .env.local'}
-          </span>
-        </div>
-        <div className="cardBody">
-          <p className="small muted">
-            One request per target point, with context frames on both sides,
-            taken from the 0.1 s frame cache (generated automatically if
-            missing). Each request sends{' '}
-            {1 + 2 * Math.floor(settings.context_ms / settings.step_ms)} frames;
-            about {Math.ceil((asset.info.duration_ms || 0) / settings.step_ms)}{' '}
-            requests for this recording.
-          </p>
-          <div className={styles.fields}>
-            <label>
-              Model
-              <select
-                value={model}
-                onChange={(e) => set('model', e.target.value)}
-              >
-                {(config.data?.models || []).map((m) => (
-                  <option key={m}>{m}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Prompt
-              <select
-                value={settings.prompt_id || ''}
-                onChange={(e) => set('prompt_id', e.target.value || null)}
-              >
-                <option value="">
-                  Newest
-                  {promptList.data?.[0] ? ` (${promptList.data[0].id})` : ''}
-                </option>
-                {promptList.data?.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.id} · {p.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Garment
-              <select
-                value={settings.garment}
-                onChange={(e) =>
-                  set('garment', e.target.value as VlmSettings['garment'])
-                }
-              >
-                <option value="">Choose</option>
-                <option>shirt</option>
-                <option>jacket</option>
-              </select>
-            </label>
-            <label>
-              Step (label resolution)
-              <select
-                value={settings.step_ms}
-                onChange={(e) =>
-                  set(
-                    'step_ms',
-                    Number(e.target.value) as VlmSettings['step_ms'],
-                  )
-                }
-              >
-                {[500, 1000, 2000].map((v) => (
-                  <option key={v} value={v}>
-                    {v / 1000} s
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Context each side
-              <select
-                value={settings.context_ms}
-                onChange={(e) =>
-                  set(
-                    'context_ms',
-                    Number(e.target.value) as VlmSettings['context_ms'],
-                  )
-                }
-              >
-                {[0, 1000, 2000, 4000].map((v) => (
-                  <option key={v} value={v}>
-                    {v / 1000} s
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
           <div className="actions">
-            <button
-              className="primary"
-              disabled={
-                running ||
-                !config.data?.configured ||
-                !settings.garment ||
-                !!asset.missing
-              }
-              onClick={start}
-            >
-              {running ? 'Running…' : 'Run VLM'}
-            </button>
-            <span className="small muted" role="status">
-              {running &&
-                (progress?.stage === 'requesting'
-                  ? `${progress.completed} / ${progress.total} requests`
-                  : 'Preparing frames…')}
+            <span className="badge">
+              {config.data?.configured
+                ? 'API key configured'
+                : 'AIHUBMIX_API_KEY missing in .env.local'}
             </span>
+            {hasRuns && !running && (
+              <button
+                className={styles.navBtn}
+                type="button"
+                aria-expanded={setupOpen}
+                onClick={() => setShowSetup(!setupOpen)}
+              >
+                {setupOpen ? (
+                  <>
+                    <IconChevronUp size={14} />
+                    Hide
+                  </>
+                ) : (
+                  <>
+                    <IconChevronDown size={14} />
+                    New run
+                  </>
+                )}
+              </button>
+            )}
           </div>
-          {running && (
-            <progress
-              className={styles.generationProgress}
-              max={Number(progress?.total) || 1}
-              value={
-                progress?.stage === 'requesting'
-                  ? Number(progress.completed)
-                  : undefined
-              }
-            />
-          )}
-          {(error ||
-            (job.data?.status === 'failed' && !job.data.result?.id)) && (
-            <p className="error" role="alert">
-              {error || job.data?.error}
-            </p>
-          )}
         </div>
+        {setupOpen && (
+          <div className="cardBody">
+            <p className="small muted">
+              {settings.mode === 'two_stage' ? (
+                <>
+                  Stage 1 samples the full recording at ~1 fps for global phase
+                  order; Stage 2 refines each transition boundary at 0.1 s (10
+                  fps) within ±1.2 s from the cached frames (generated
+                  automatically if missing).
+                </>
+              ) : (
+                <>
+                  One request per target point, with context frames on both
+                  sides, taken from the 0.1 s frame cache (generated
+                  automatically if missing). Each request sends{' '}
+                  {1 + 2 * Math.floor(settings.context_ms / settings.step_ms)}{' '}
+                  frames; about{' '}
+                  {Math.ceil((asset.info.duration_ms || 0) / settings.step_ms)}{' '}
+                  requests for this recording.
+                </>
+              )}
+            </p>
+            <div className={styles.fields}>
+              <label>
+                Mode
+                <select
+                  value={settings.mode}
+                  onChange={(e) =>
+                    set('mode', e.target.value as VlmSettings['mode'])
+                  }
+                >
+                  <option value="two_stage">Two-stage (0.1 s)</option>
+                  <option value="slide">Sliding window</option>
+                </select>
+              </label>
+              <label>
+                Model
+                <select
+                  value={model}
+                  onChange={(e) => set('model', e.target.value)}
+                >
+                  {(config.data?.models || []).map((m) => (
+                    <option key={m}>{m}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Prompt
+                <select
+                  value={settings.prompt_id || ''}
+                  onChange={(e) => set('prompt_id', e.target.value || null)}
+                >
+                  <option value="">
+                    Newest
+                    {promptList.data?.[0] ? ` (${promptList.data[0].id})` : ''}
+                  </option>
+                  {promptList.data?.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.id} · {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Garment
+                <select
+                  value={settings.garment}
+                  onChange={(e) =>
+                    set('garment', e.target.value as VlmSettings['garment'])
+                  }
+                >
+                  <option value="">Choose</option>
+                  <option>shirt</option>
+                  <option>jacket</option>
+                </select>
+              </label>
+              {settings.mode === 'slide' && (
+                <>
+                  <label>
+                    Step (label resolution)
+                    <select
+                      value={settings.step_ms}
+                      onChange={(e) =>
+                        set(
+                          'step_ms',
+                          Number(e.target.value) as VlmSettings['step_ms'],
+                        )
+                      }
+                    >
+                      {[500, 1000, 2000].map((v) => (
+                        <option key={v} value={v}>
+                          {v / 1000} s
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Context each side
+                    <select
+                      value={settings.context_ms}
+                      onChange={(e) =>
+                        set(
+                          'context_ms',
+                          Number(e.target.value) as VlmSettings['context_ms'],
+                        )
+                      }
+                    >
+                      {[0, 1000, 2000, 4000].map((v) => (
+                        <option key={v} value={v}>
+                          {v / 1000} s
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </>
+              )}
+            </div>
+            <div className="actions">
+              <button
+                className="primary"
+                disabled={
+                  running ||
+                  !config.data?.configured ||
+                  !settings.garment ||
+                  !!asset.missing
+                }
+                onClick={start}
+              >
+                {running ? 'Running…' : 'Run VLM'}
+              </button>
+              <span className="small muted" role="status">
+                {running &&
+                  (progress?.stage === 'requesting'
+                    ? `${progress.completed} / ${progress.total} requests`
+                    : progress?.stage === 'coarse'
+                      ? 'Stage 1: global overview…'
+                      : 'Preparing frames…')}
+              </span>
+            </div>
+            {running && (
+              <progress
+                className={styles.generationProgress}
+                max={Number(progress?.total) || 1}
+                value={
+                  progress?.stage === 'requesting'
+                    ? Number(progress.completed)
+                    : undefined
+                }
+              />
+            )}
+            {(error ||
+              (job.data?.status === 'failed' && !job.data.result?.id)) && (
+              <p className="error" role="alert">
+                {error || job.data?.error}
+              </p>
+            )}
+          </div>
+        )}
       </section>
       {runs.data && !runs.data.length ? (
         <div className="card empty">No VLM runs for this recording yet.</div>
@@ -248,6 +312,7 @@ export function VlmPanel({
                   <option key={r.id} value={r.id}>
                     {new Date(r.created_at).toLocaleString()} ·{' '}
                     {String(r.settings.model)} ·{' '}
+                    {r.mode === 'two_stage' ? 'two-stage' : 'slide'} ·{' '}
                     {String(r.settings.prompt_id ?? 'v1')} · {r.counts.valid}{' '}
                     valid
                   </option>
@@ -256,7 +321,7 @@ export function VlmPanel({
             </div>
             {runId && (
               <RunResult
-                assetId={asset.id}
+                asset={asset}
                 runId={runId}
                 draft={draft}
                 phases={phases}
@@ -270,36 +335,181 @@ export function VlmPanel({
 }
 
 function RunResult({
-  assetId,
+  asset,
   runId,
   draft,
   phases,
 }: {
-  assetId: string
+  asset: Asset
   runId: string
   draft: Draft
   phases: Library['phases']
 }) {
+  const video = useRef<HTMLVideoElement>(null)
+  const tableScroll = useRef<HTMLDivElement>(null)
+  const rowRefs = useRef<(HTMLTableRowElement | null)[]>([])
+  const [currentMs, setCurrentMs] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const [mediaError, setMediaError] = useState(false)
   const run = useQuery({
-    queryKey: ['vlm-run', assetId, runId],
-    queryFn: () => api<VlmRun>(`/assets/${assetId}/vlm/${runId}`),
+    queryKey: ['vlm-run', asset.id, runId],
+    queryFn: () => api<VlmRun>(`/assets/${asset.id}/vlm/${runId}`),
   })
+  const times = useQuery({
+    queryKey: ['timestamps', asset.id],
+    enabled: !asset.missing && asset.info.status !== 'error',
+    queryFn: () => api<number[]>('/assets/' + asset.id + '/timestamps'),
+  })
+  const total = draft.duration_ms || asset.info.duration_ms || 1
+  const canPlay = !asset.missing && asset.path.endsWith('.mp4') && !mediaError
+
+  useEffect(() => {
+    setCurrentMs(0)
+    setPlaying(false)
+    setMediaError(false)
+  }, [asset.id])
+
+  useEffect(() => {
+    if (!playing) return
+    let raf = 0
+    const tick = () => {
+      if (video.current) {
+        setCurrentMs((video.current.currentTime || 0) * 1000)
+      }
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [playing])
+
+  const seek = useCallback(
+    (ms: number) => {
+      const clamped = Math.max(0, Math.min(total, ms))
+      setCurrentMs(clamped)
+      if (video.current) video.current.currentTime = clamped / 1000
+    },
+    [total],
+  )
+
+  const stepFrame = useCallback(
+    (direction: number) => {
+      const timestamps = times.data
+      if (!timestamps?.length) return
+      const position = (video.current?.currentTime || 0) * 1000
+      let nearest = 0
+      timestamps.forEach((t, i) => {
+        if (Math.abs(t - position) < Math.abs(timestamps[nearest] - position))
+          nearest = i
+      })
+      seek(
+        timestamps[
+          Math.max(0, Math.min(timestamps.length - 1, nearest + direction))
+        ],
+      )
+    },
+    [seek, times.data],
+  )
+
+  const togglePlay = useCallback(() => {
+    const el = video.current
+    if (!el) return
+    if (el.paused) void el.play()
+    else el.pause()
+  }, [])
+
+  const windows = run.data?.windows ?? []
+  let activeIndex = windows.findIndex(
+    (w) => currentMs >= w.start_ms && currentMs < w.end_ms,
+  )
+  if (activeIndex < 0 && windows.length > 0) {
+    activeIndex = 0
+    let best = Math.abs(windows[0].actual_target_ms - currentMs)
+    for (let i = 1; i < windows.length; i++) {
+      const dist = Math.abs(windows[i].actual_target_ms - currentMs)
+      if (dist < best) {
+        best = dist
+        activeIndex = i
+      }
+    }
+  }
+
+  useEffect(() => {
+    if (activeIndex < 0) return
+    const container = tableScroll.current
+    const row = rowRefs.current[activeIndex]
+    if (!container || !row) return
+    const containerRect = container.getBoundingClientRect()
+    const rowRect = row.getBoundingClientRect()
+    const stickyOffset = 38
+    const rowTop = rowRect.top - containerRect.top + container.scrollTop
+    const targetTop = Math.max(
+      0,
+      rowTop - stickyOffset - (container.clientHeight - stickyOffset) / 3,
+    )
+    container.scrollTo({ top: targetTop, behavior: 'smooth' })
+  }, [activeIndex, runId])
+
   if (run.isPending) return <p className="empty">Loading run…</p>
   if (run.isError) return <p className="error cardBody">{run.error.message}</p>
   const value = run.data
-  const total = draft.duration_ms || 1
+  const isTwoStage = value.mode === 'two_stage'
   const human = (ms: number) =>
     draft.intervals.find((i) => ms >= i.start_ms && ms < i.end_ms)?.phase ??
     null
+  const humanSpan = (startMs: number, endMs: number) => {
+    const labels = [
+      ...new Set(
+        draft.intervals
+          .filter((i) => i.phase && i.start_ms < endMs && i.end_ms > startMs)
+          .map((i) => i.phase),
+      ),
+    ]
+    return labels.length ? labels.join('/') : '—'
+  }
   const color = (label: string | null) =>
     (label && phases[label as keyof typeof phases]?.color) || '#fff'
+  const playheadPct = Math.max(0, Math.min(100, (currentMs / total) * 100))
+
+  const seekFromPointer = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect()
+    if (rect.width <= 0) return
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
+    seek(ratio * total)
+  }
+
   const track = (
     items: { start_ms: number; end_ms: number; label: string | null }[],
+    label: string,
   ) => (
-    <div className={styles.vlmTrack}>
+    <div
+      className={styles.vlmTrack}
+      role="slider"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={Math.round(total)}
+      aria-valuenow={Math.round(currentMs)}
+      tabIndex={0}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId)
+        seekFromPointer(e)
+      }}
+      onPointerMove={(e) => {
+        if (e.buttons === 1) seekFromPointer(e)
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault()
+          stepFrame(-1)
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault()
+          stepFrame(1)
+        }
+      }}
+    >
       {items.map((s, i) => (
         <span
           key={i}
+          className={styles.vlmSegment}
           title={`${s.label ?? 'unlabeled'} ${time(s.start_ms)}–${time(s.end_ms)}`}
           style={{
             left: (s.start_ms / total) * 100 + '%',
@@ -310,6 +520,11 @@ function RunResult({
           {s.label}
         </span>
       ))}
+      <span
+        className={styles.vlmPlayhead}
+        style={{ left: `${playheadPct}%` }}
+        aria-hidden="true"
+      />
     </div>
   )
   return (
@@ -318,20 +533,107 @@ function RunResult({
         <span className="badge">
           {(value.status || 'completed').replaceAll('_', ' ')}
         </span>
+        <span className="small muted">
+          {value.counts.valid} valid · {value.counts.invalid_output} invalid
+          output · {value.counts.request_failed} failed · {value.seconds}s ·
+          garment {String(value.settings.garment)} ·{' '}
+          {isTwoStage
+            ? 'two-stage (0.1s)'
+            : `step ${Number(value.settings.step_ms) / 1000}s · context ±${Number(value.settings.context_ms) / 1000}s`}
+          {' · prompt '}
+          {value.prompt_id ?? 'v1'} ({value.prompt_hash})
+        </span>
       </div>
       {value.error && (
         <p className="error" role="alert">
           {value.error}
         </p>
       )}
-      <p className="small muted">
-        {value.counts.valid} valid · {value.counts.invalid_output} invalid
-        output · {value.counts.request_failed} failed · {value.seconds}s ·
-        garment {String(value.settings.garment)} · step{' '}
-        {Number(value.settings.step_ms) / 1000}s · context ±
-        {Number(value.settings.context_ms) / 1000}s{' · prompt '}
-        {value.prompt_id ?? 'v1'} ({value.prompt_hash})
-      </p>
+      <div className={styles.vlmPlayer}>
+        {canPlay ? (
+          <video
+            ref={video}
+            className={styles.vlmVideo}
+            src={'/api/assets/' + asset.id + '/media'}
+            onClick={togglePlay}
+            onError={() => setMediaError(true)}
+            onTimeUpdate={() =>
+              setCurrentMs((video.current?.currentTime || 0) * 1000)
+            }
+            onSeeking={() =>
+              setCurrentMs((video.current?.currentTime || 0) * 1000)
+            }
+            onSeeked={() =>
+              setCurrentMs((video.current?.currentTime || 0) * 1000)
+            }
+            onPlay={() => setPlaying(true)}
+            onPause={() => setPlaying(false)}
+            preload="metadata"
+            playsInline
+          />
+        ) : (
+          <div className="empty small">
+            {asset.missing
+              ? 'Source recording is missing.'
+              : 'Preview unavailable here. Prepare a preview in Video & Annotation.'}
+          </div>
+        )}
+        <div className={styles.vlmControls}>
+          <div className={styles.transportGroup}>
+            <button
+              type="button"
+              disabled={!canPlay || !times.data}
+              onClick={() => stepFrame(-1)}
+              title="Previous frame"
+            >
+              ‹ 1f
+            </button>
+            <button
+              type="button"
+              className={`primary ${styles.playBtn}`}
+              disabled={!canPlay}
+              onClick={togglePlay}
+              title="Play / Pause"
+            >
+              {playing ? (
+                <IconPlayerPause size={13} />
+              ) : (
+                <IconPlayerPlay size={13} />
+              )}
+              {playing ? 'Pause' : 'Play'}
+            </button>
+            <button
+              type="button"
+              disabled={!canPlay || !times.data}
+              onClick={() => stepFrame(1)}
+              title="Next frame"
+            >
+              1f ›
+            </button>
+          </div>
+          <div className={styles.transportGroup}>
+            <span className={`${styles.timeReadout} mono`}>
+              <strong>{time(currentMs)}</strong>
+              <span>/ {time(total)}</span>
+            </span>
+            <select
+              aria-label="Playback speed"
+              defaultValue="1"
+              disabled={!canPlay}
+              onChange={(e) => {
+                if (video.current)
+                  video.current.playbackRate = Number(e.target.value)
+              }}
+            >
+              {[0.5, 0.75, 1, 1.25, 1.5, 2].map((s) => (
+                <option key={s} value={s}>
+                  {s}×
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </div>
       <div>
         <span className="small muted">Human annotation</span>
         {track(
@@ -340,27 +642,50 @@ function RunResult({
             end_ms: i.end_ms,
             label: i.phase ?? null,
           })),
+          'Human annotation timeline',
         )}
         <span className="small muted">
           Model ({String(value.settings.model)})
         </span>
-        {track(value.phases)}
+        {track(value.phases, 'Model prediction timeline')}
       </div>
-      <div className="tableScroll">
+      <div ref={tableScroll} className={styles.vlmTableScroll}>
         <table>
           <thead>
             <tr>
-              <th>Target</th>
+              <th>{isTwoStage ? 'Segment' : 'Target'}</th>
               <th>Human</th>
               <th>Model</th>
               <th>Reason / error</th>
             </tr>
           </thead>
           <tbody>
-            {value.windows.map((w) => (
-              <tr key={w.start_ms}>
-                <td className="mono">{time(w.actual_target_ms, 2)}</td>
-                <td>{human(w.target_ms) ?? '—'}</td>
+            {windows.map((w, i) => (
+              <tr
+                key={w.start_ms}
+                ref={(el) => {
+                  rowRefs.current[i] = el
+                }}
+                className={
+                  i === activeIndex
+                    ? `${styles.vlmRow} ${styles.vlmActiveRow}`
+                    : styles.vlmRow
+                }
+                onClick={(e) => {
+                  if ((e.target as HTMLElement).closest('details')) return
+                  seek(isTwoStage ? w.start_ms : w.actual_target_ms)
+                }}
+              >
+                <td className="mono">
+                  {isTwoStage
+                    ? `${time(w.start_ms, 1)}–${time(w.end_ms, 1)}`
+                    : time(w.actual_target_ms, 2)}
+                </td>
+                <td>
+                  {isTwoStage
+                    ? humanSpan(w.start_ms, w.end_ms)
+                    : (human(w.target_ms) ?? '—')}
+                </td>
                 <td>{w.label}</td>
                 <td className="small">
                   {w.reason || w.error}

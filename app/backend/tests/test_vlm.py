@@ -216,3 +216,70 @@ def test_all_runs_lists_runs_from_every_recording(client, video, monkeypatch):
     assert [i["video_id"] for i in items] == ["second.mp4", "sample.mp4"]  # Newest first.
     assert all(i["prompt_id"] == "v1" and i["counts"]["valid"] == 2 for i in items)
     assert "agreement" not in items[0]
+
+
+def test_two_stage_run_refines_boundaries_to_tenth_second(client, video, monkeypatch):
+    asset = client.post("/api/scan").json()["assets"][0]
+    url = f"/api/assets/{asset['id']}/vlm"
+    calls = []
+
+    def fake(model, content):
+        calls.append(content[0]["text"])
+        if "Segment the full timeline" in content[0]["text"] or "full recording" in content[0]["text"]:
+            return json.dumps(
+                {
+                    "segments": [
+                        {"label": "P0", "start_s": 0.0, "end_s": 0.6, "reason": "idle"},
+                        {"label": "P1", "start_s": 0.6, "end_s": 1.0, "reason": "grab"},
+                        {"label": "P2", "start_s": 1.0, "end_s": 1.4, "reason": "orient"},
+                    ]
+                }
+            )
+        if "from P0 to P1" in content[0]["text"]:
+            return json.dumps({"transition_s": 0.4, "reason": "hand touches cloth"})
+        return json.dumps({"transition_s": 0.9, "reason": "unfolding starts"})
+
+    monkeypatch.setattr(vlm, "api_key", lambda: "test")
+    monkeypatch.setattr(vlm, "call", fake)
+    job = wait(client, client.post(url, json={"mode": "two_stage", "garment": "shirt"}).json())
+    assert job["status"] == "completed", job
+    assert job["result"]["mode"] == "two_stage"
+    assert job["result"]["counts"] == {"valid": 3, "invalid_output": 0, "request_failed": 0}
+    assert len(calls) == 3  # 1 coarse + 2 boundary refinements.
+
+    run = client.get(f"{url}/{job['result']['id']}").json()
+    assert run["mode"] == "two_stage"
+    end = run["phases"][-1]["end_ms"]
+    assert run["phases"] == [
+        {"label": "P0", "start_ms": 0, "end_ms": 400},
+        {"label": "P1", "start_ms": 400, "end_ms": 900},
+        {"label": "P2", "start_ms": 900, "end_ms": end},
+    ]
+    assert "hand touches cloth" in run["windows"][1]["reason"]
+    assert client.get("/api/vlm/runs").json()[0]["mode"] == "two_stage"
+
+
+def test_two_stage_falls_back_to_coarse_on_boundary_failure(client, video, monkeypatch):
+    asset = client.post("/api/scan").json()["assets"][0]
+    url = f"/api/assets/{asset['id']}/vlm"
+
+    def fake(model, content):
+        if "full recording" in content[0]["text"]:
+            return json.dumps(
+                {
+                    "segments": [
+                        {"label": "P0", "start_s": 0.0, "end_s": 0.6, "reason": "idle"},
+                        {"label": "P1", "start_s": 0.6, "end_s": 1.4, "reason": "grab"},
+                    ]
+                }
+            )
+        raise RuntimeError("boundary timeout")
+
+    monkeypatch.setattr(vlm, "api_key", lambda: "test")
+    monkeypatch.setattr(vlm, "call", fake)
+    job = wait(client, client.post(url, json={"mode": "two_stage", "garment": "shirt"}).json())
+    assert job["status"] == "completed", job
+    assert job["result"]["status"] == "partially_completed"
+    assert job["result"]["counts"] == {"valid": 1, "invalid_output": 0, "request_failed": 1}
+    run = client.get(f"{url}/{job['result']['id']}").json()
+    assert run["phases"][0] == {"label": "P0", "start_ms": 0, "end_ms": 600}

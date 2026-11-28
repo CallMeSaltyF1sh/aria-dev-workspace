@@ -7,6 +7,7 @@ independent request that carries the target frame plus context frames on both si
 import base64
 import io
 import json
+import math
 import os
 import re
 import threading
@@ -30,11 +31,32 @@ load_dotenv(ROOT / ".env.local", override=True)
 API_URL = os.environ.get("VLM_API_URL", "https://aihubmix.com/v1/chat/completions")
 LABELS = prompts.LABELS
 FRAME_CACHE_WIDTH = 1280  # Same cache the Frames & QC tab generates.
+COARSE_MAX_FRAMES = 60
+BOUNDARY_RADIUS_MS = 1200
 
 
 class Answer(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
     label: Literal["P0", "P1", "P2", "P3", "P4", "unclear"]
+    reason: str = Field(min_length=1, max_length=2000)
+
+
+class CoarseItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    label: Literal["P0", "P1", "P2", "P3", "P4", "unclear"]
+    start_s: float = Field(ge=0)
+    end_s: float = Field(gt=0)
+    reason: str = Field(min_length=1, max_length=2000)
+
+
+class CoarseAnswer(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    segments: list[CoarseItem] = Field(min_length=1, max_length=200)
+
+
+class BoundaryAnswer(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    transition_s: float = Field(ge=0)
     reason: str = Field(min_length=1, max_length=2000)
 
 
@@ -107,6 +129,52 @@ def validate(value):
     return None
 
 
+def validate_coarse(value):
+    try:
+        answer = CoarseAnswer.model_validate(value)
+    except ValidationError as failure:
+        error = failure.errors(include_input=False, include_url=False)[0]
+        return f"{'.'.join(map(str, error['loc'])) or 'segments'}: {error['msg']}"
+    for index, segment in enumerate(answer.segments):
+        if not segment.reason.strip():
+            return f"segments.{index}.reason: reason must not be blank"
+        if segment.end_s <= segment.start_s:
+            return f"segments.{index}.end_s: must be greater than start_s"
+    return None
+
+
+def validate_boundary(value):
+    try:
+        answer = BoundaryAnswer.model_validate(value)
+    except ValidationError as failure:
+        error = failure.errors(include_input=False, include_url=False)[0]
+        return f"{'.'.join(map(str, error['loc'])) or 'answer'}: {error['msg']}"
+    if not answer.reason.strip():
+        return "reason must not be blank"
+    return None
+
+
+def ask(model, content, validator, hint):
+    raw, value, error = None, None, None
+    attempts = []
+    request_content = content
+    for _ in range(2):
+        try:
+            reply = call(model, request_content)
+            raw = reply if isinstance(reply, str) else json.dumps(reply, ensure_ascii=False)
+            value = parse(reply)
+            error = validator(value)
+            status = "invalid_output" if error else "valid"
+        except RuntimeError as failure:
+            raw, status, error = None, "request_failed", str(failure)
+        attempts.append({"status": status, "raw": raw, "error": error})
+        if status != "invalid_output":
+            break
+        reminder = f"Your previous answer was invalid: {error}. {hint}"
+        request_content = content + [{"type": "text", "text": reminder}]
+    return status, value, raw, error, attempts
+
+
 def encode(path, width):
     with Image.open(path) as image:
         image.thumbnail((width, width * 4))
@@ -134,6 +202,12 @@ def targets(duration_ms, step_ms, context_ms):
     return cells
 
 
+def coarse_step_ms(duration_ms):
+    if duration_ms <= 3000:
+        return 200
+    return max(1000, math.ceil(duration_ms / COARSE_MAX_FRAMES / 100) * 100)
+
+
 def merge(windows):
     segments = []
     for window in windows:
@@ -150,6 +224,285 @@ def merge(windows):
     return segments
 
 
+def save_run(asset, group, mode, settings, garment, prompt, started, counts, status, error, windows):
+    run_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:6]
+    result = {
+        "id": run_id,
+        "asset_id": asset["id"],
+        "source_hash": asset["hash"],
+        "frame_set_id": group["id"],
+        "created_at": datetime.now(UTC).isoformat(),
+        "mode": mode,
+        "api_url": API_URL,
+        "settings": {**settings, "garment": garment},
+        "prompt_id": prompt["id"],
+        "prompt_hash": prompt["hash"],
+        # The wording itself, so the run stays readable even if prompts/ changes.
+        "prompt": {key: prompt[key] for key in ("name", *prompts.EDITABLE)},
+        "seconds": round(time.time() - started, 1),
+        "counts": counts,
+        "status": status,
+        "error": error,
+        "windows": windows,
+        "phases": merge(windows),
+    }
+    atomic_json(WORK / "vlm" / asset["id"] / f"{run_id}.json", result)
+    return summary(result)
+
+
+def run_two_stage(asset, group, folder, by_time, settings, garment, prompt, progress):
+    started = time.time()
+    duration_ms = group["duration_ms"]
+    total_end_ms = max(100, int(duration_ms))
+    max_grid_ms = max(by_time)
+    step_ms = coarse_step_ms(duration_ms)
+    coarse_times = [t for t in range(0, int(duration_ms), step_ms) if t in by_time] or [0]
+
+    images = {}
+
+    def image(frame, width):
+        key = (frame["file"], width)
+        if key not in images:
+            images[key] = encode(folder / frame["file"], width)
+        return images[key]
+
+    coarse_width = min(settings["width"], 512)
+    for t in coarse_times:
+        image(by_time[t], coarse_width)
+
+    progress(0, 1, "coarse")
+    s1_content = [
+        {
+            "type": "text",
+            "text": prompts.render_coarse(
+                prompt,
+                garment=garment,
+                duration_s=duration_ms / 1000,
+                n=len(coarse_times),
+                step=step_ms / 1000,
+            ),
+        }
+    ]
+    for t in coarse_times:
+        frame = by_time[t]
+        s1_content += [
+            {"type": "text", "text": f"t={t / 1000:.1f}s"},
+            {
+                "type": "image_url",
+                "image_url": {"url": "data:image/jpeg;base64," + image(frame, coarse_width)},
+            },
+        ]
+
+    s1_status, s1_value, s1_raw, s1_error, s1_attempts = ask(
+        settings["model"],
+        s1_content,
+        validate_coarse,
+        "Return only the JSON object with a non-empty segments list.",
+    )
+    if s1_status != "valid":
+        counts = {
+            s: int(s == s1_status) for s in ("valid", "invalid_output", "request_failed")
+        }
+        window = {
+            "start_ms": 0,
+            "end_ms": total_end_ms,
+            "target_ms": 0,
+            "actual_target_ms": by_time[0]["actual_ms"],
+            "context_ms": coarse_times,
+            "label": s1_status,
+            "status": s1_status,
+            "reason": None,
+            "error": s1_error,
+            "raw": s1_raw,
+            "attempts": s1_attempts,
+        }
+        return save_run(
+            asset,
+            group,
+            "two_stage",
+            settings,
+            garment,
+            prompt,
+            started,
+            counts,
+            "failed",
+            f"Stage 1 global segmentation failed: {s1_error}",
+            [window],
+        )
+
+    # Collapse adjacent coarse segments that carry the same label before boundary refinement.
+    coarse_segments = []
+    for item in s1_value["segments"]:
+        entry = {
+            "label": item["label"],
+            "start_s": float(item["start_s"]),
+            "end_s": float(item["end_s"]),
+            "reason": item["reason"].strip(),
+        }
+        if coarse_segments and coarse_segments[-1]["label"] == entry["label"]:
+            coarse_segments[-1]["end_s"] = entry["end_s"]
+        else:
+            coarse_segments.append(entry)
+
+    boundaries = []
+    for index in range(len(coarse_segments) - 1):
+        left, right = coarse_segments[index], coarse_segments[index + 1]
+        approx_ms = min(
+            max(100, round(left["end_s"] * 10) * 100),
+            max(100, max_grid_ms),
+        )
+        w0 = max(0, approx_ms - BOUNDARY_RADIUS_MS)
+        w1 = min(max_grid_ms, approx_ms + BOUNDARY_RADIUS_MS)
+        times_ms = [t for t in range(w0, w1 + 1, 100) if t in by_time] or [approx_ms]
+        for t in times_ms:
+            image(by_time[t], settings["width"])
+        boundaries.append(
+            {
+                "index": index,
+                "from_label": left["label"],
+                "to_label": right["label"],
+                "approx_ms": approx_ms,
+                "times_ms": times_ms,
+            }
+        )
+
+    total_requests = 1 + len(boundaries)
+    done = 1
+    lock = threading.Lock()
+    progress(done, total_requests, "requesting")
+
+    def refine_one(boundary):
+        nonlocal done
+        times_ms = boundary["times_ms"]
+        content = [
+            {
+                "type": "text",
+                "text": prompts.render_boundary(
+                    prompt,
+                    garment=garment,
+                    from_label=boundary["from_label"],
+                    to_label=boundary["to_label"],
+                    approx_s=boundary["approx_ms"] / 1000,
+                    w0_s=times_ms[0] / 1000,
+                    w1_s=times_ms[-1] / 1000,
+                    n=len(times_ms),
+                ),
+            }
+        ]
+        for t in times_ms:
+            frame = by_time[t]
+            content += [
+                {"type": "text", "text": f"t={t / 1000:.1f}s"},
+                {
+                    "type": "image_url",
+                    "image_url": {
+                        "url": "data:image/jpeg;base64," + image(frame, settings["width"])
+                    },
+                },
+            ]
+        status, value, raw, error, attempts = ask(
+            settings["model"],
+            content,
+            validate_boundary,
+            "Return only the JSON object with transition_s and a non-empty string reason.",
+        )
+        if status == "valid":
+            snapped = round(float(value["transition_s"]) * 10) * 100
+            refined_ms = max(times_ms[0], min(times_ms[-1], snapped))
+            reason = value["reason"].strip()
+        else:
+            refined_ms = boundary["approx_ms"]
+            reason = None
+        with lock:
+            done += 1
+            progress(done, total_requests, "requesting")
+        return {
+            **boundary,
+            "status": status,
+            "refined_ms": refined_ms,
+            "reason": reason,
+            "error": error,
+            "raw": raw,
+            "attempts": attempts,
+        }
+
+    refined = []
+    if boundaries:
+        with ThreadPoolExecutor(min(settings["workers"], len(boundaries))) as pool:
+            refined = list(pool.map(refine_one, boundaries))
+
+    request_statuses = ["valid", *[b["status"] for b in refined]]
+    counts = {
+        s: sum(item == s for item in request_statuses)
+        for s in ("valid", "invalid_output", "request_failed")
+    }
+    status = outcome(counts)
+
+    windows = []
+    cursor_ms = 0
+    count_seg = len(coarse_segments)
+    for i, seg in enumerate(coarse_segments):
+        if i < len(refined):
+            remaining = count_seg - 1 - i
+            upper = max(cursor_ms + 100, total_end_ms - 100 * remaining)
+            end_ms = min(upper, max(cursor_ms + 100, refined[i]["refined_ms"]))
+            end_ms = min(end_ms, total_end_ms)
+        else:
+            end_ms = max(cursor_ms + 1, total_end_ms)
+
+        target_ms = min(max(0, (cursor_ms // 100) * 100), max_grid_ms)
+        if i == 0:
+            win_status = "valid"
+            reason = seg["reason"]
+            error = None
+            raw = s1_raw
+            attempts = s1_attempts
+            ctx = coarse_times
+        else:
+            incoming = refined[i - 1]
+            win_status = incoming["status"]
+            reason = (
+                f"{incoming['reason']} · {seg['reason']}"
+                if incoming["reason"]
+                else seg["reason"]
+            )
+            error = incoming["error"]
+            raw = incoming["raw"]
+            attempts = incoming["attempts"]
+            ctx = incoming["times_ms"]
+
+        windows.append(
+            {
+                "start_ms": cursor_ms,
+                "end_ms": end_ms,
+                "target_ms": target_ms,
+                "actual_target_ms": by_time[target_ms]["actual_ms"],
+                "context_ms": ctx,
+                "label": seg["label"],
+                "status": win_status,
+                "reason": reason,
+                "error": error,
+                "raw": raw,
+                "attempts": attempts,
+            }
+        )
+        cursor_ms = end_ms
+
+    return save_run(
+        asset,
+        group,
+        "two_stage",
+        settings,
+        garment,
+        prompt,
+        started,
+        counts,
+        status,
+        None,
+        windows,
+    )
+
+
 def run(asset, settings, progress=lambda *_: None):
     if not api_key():
         raise ValueError("AIHUBMIX_API_KEY is not set. Add it to .env.local and restart.")
@@ -160,6 +513,8 @@ def run(asset, settings, progress=lambda *_: None):
     group = frame_sets.generate(asset, {"width": FRAME_CACHE_WIDTH}, progress)
     folder = WORK / "frames" / asset["id"] / group["id"]
     by_time = {t: frame for frame in group["frames"] for t in frame["requested_times_ms"]}
+    if settings.get("mode", "slide") == "two_stage":
+        return run_two_stage(asset, group, folder, by_time, settings, garment, prompt, progress)
     cells = targets(group["duration_ms"], settings["step_ms"], settings["context_ms"])
     images = {}
 
@@ -197,23 +552,12 @@ def run(asset, settings, progress=lambda *_: None):
                     "image_url": {"url": "data:image/jpeg;base64," + image(frame)},
                 },
             ]
-        raw, value, error = None, None, None
-        attempts = []
-        request_content = content
-        for _ in range(2):
-            try:
-                reply = call(settings["model"], request_content)
-                raw = reply if isinstance(reply, str) else json.dumps(reply, ensure_ascii=False)
-                value = parse(reply)
-                error = validate(value)
-                status = "invalid_output" if error else "valid"
-            except RuntimeError as failure:
-                raw, status, error = None, "request_failed", str(failure)
-            attempts.append({"status": status, "raw": raw, "error": error})
-            if status != "invalid_output":
-                break
-            reminder = f"Your previous answer was invalid: {error}. Return only the JSON object with label and a non-empty string reason."
-            request_content = content + [{"type": "text", "text": reminder}]
+        status, value, raw, error, attempts = ask(
+            settings["model"],
+            content,
+            validate,
+            "Return only the JSON object with label and a non-empty string reason.",
+        )
         with lock:
             done += 1
             progress(done, len(cells), "requesting")
@@ -244,33 +588,24 @@ def run(asset, settings, progress=lambda *_: None):
     if status == "failed":
         first = next((w["error"] for w in windows if w["error"]), "No valid response.")
         error = f"No valid predictions from {len(windows)} targets: {first}"
-    run_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:6]
-    result = {
-        "id": run_id,
-        "asset_id": asset["id"],
-        "source_hash": asset["hash"],
-        "frame_set_id": group["id"],
-        "created_at": datetime.now(UTC).isoformat(),
-        "mode": "slide",
-        "api_url": API_URL,
-        "settings": {**settings, "garment": garment},
-        "prompt_id": prompt["id"],
-        "prompt_hash": prompt["hash"],
-        # The wording itself, so the run stays readable even if prompts/ changes.
-        "prompt": {key: prompt[key] for key in ("name", *prompts.EDITABLE)},
-        "seconds": round(time.time() - started, 1),
-        "counts": counts,
-        "status": status,
-        "error": error,
-        "windows": windows,
-        "phases": merge(windows),
-    }
-    atomic_json(WORK / "vlm" / asset["id"] / f"{run_id}.json", result)
-    return summary(result)
+    return save_run(
+        asset,
+        group,
+        "slide",
+        settings,
+        garment,
+        prompt,
+        started,
+        counts,
+        status,
+        error,
+        windows,
+    )
 
 
 def summary(value):
     return {key: value[key] for key in ("id", "created_at", "settings", "seconds", "counts")} | {
+        "mode": value.get("mode", value.get("settings", {}).get("mode", "slide")),
         "status": value.get("status", outcome(value["counts"])),
         "error": value.get("error"),
     }

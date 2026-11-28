@@ -1142,6 +1142,12 @@ export interface components {
     /** VlmInput */
     VlmInput: {
       /**
+       * Mode
+       * @default slide
+       * @enum {string}
+       */
+      mode: 'slide' | 'two_stage'
+      /**
        * Model
        * @default qwen3-vl-plus
        */
@@ -1192,6 +1198,11 @@ export interface components {
       id: string
       /** Created At */
       created_at: string
+      /**
+       * Mode
+       * @default slide
+       */
+      mode: string
       /** Settings */
       settings: {
         [key: string]: unknown
@@ -1225,6 +1236,8 @@ export interface components {
       id: string
       /** Created At */
       created_at: string
+      /** Mode */
+      mode: string
       /** Settings */
       settings: {
         [key: string]: unknown
@@ -1249,8 +1262,6 @@ export interface components {
       source_hash: string
       /** Frame Set Id */
       frame_set_id: string
-      /** Mode */
-      mode: string
       /** Api Url */
       api_url: string
       /** Prompt Hash */
@@ -1272,6 +1283,11 @@ export interface components {
       id: string
       /** Created At */
       created_at: string
+      /**
+       * Mode
+       * @default slide
+       */
+      mode: string
       /** Settings */
       settings: {
         [key: string]: unknown
