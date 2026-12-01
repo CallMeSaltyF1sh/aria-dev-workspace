@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import * as Menu from '@radix-ui/react-dropdown-menu'
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  IconCheck,
   IconChevronDown,
   IconChevronUp,
   IconPlayerPause,
@@ -21,6 +23,9 @@ import {
   type VlmSettings,
 } from './api'
 import styles from './Detail.module.css'
+import pickerStyles from './ModelPicker.module.css'
+import { AssetBatches } from './VlmBatch'
+import { ModelPicker, providerName } from './ModelPicker'
 
 export function VlmPanel({
   asset,
@@ -32,7 +37,7 @@ export function VlmPanel({
   phases: Library['phases']
 }) {
   const client = useQueryClient()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const config = useQuery({
     queryKey: ['vlm-config'],
     queryFn: () => api<VlmConfig>('/vlm/config'),
@@ -53,16 +58,17 @@ export function VlmPanel({
   })
   const [jobId, setJobId] = useState<string | null>(null)
   // ?run=<id> opens that run, e.g. when coming from VLM Tasks.
-  const [selected, setSelected] = useState<string | null>(params.get('run'))
   const [showSetup, setShowSetup] = useState<boolean | null>(null)
   const [error, setError] = useState('')
   const runs = useQuery({
     queryKey: ['vlm-runs', asset.id],
     queryFn: () => api<VlmRunSummary[]>('/assets/' + asset.id + '/vlm'),
+    refetchInterval: 3000,
   })
   const history = useQuery({
     queryKey: ['jobs', asset.id],
     queryFn: () => api<Job[]>('/assets/' + asset.id + '/jobs'),
+    refetchInterval: 3000,
   })
   const latest = jobId || history.data?.find((j) => j.kind === 'vlm')?.id
   const job = useQuery({
@@ -83,19 +89,37 @@ export function VlmPanel({
     ) {
       void client.invalidateQueries({ queryKey: ['vlm-runs', asset.id] })
       void client.invalidateQueries({ queryKey: ['vlm-all-runs'] })
-      setSelected(String(job.data.result?.id))
+      setParams(
+        (current) => {
+          current.set('run', String(job.data?.result?.id))
+          return current
+        },
+        { replace: true },
+      )
+      setJobId(null)
     }
-  }, [jobId, job.data?.status, job.data?.result?.id, client, asset.id])
+  }, [
+    jobId,
+    job.data?.status,
+    job.data?.result?.id,
+    client,
+    asset.id,
+    setParams,
+  ])
   const running = ['queued', 'running'].includes(job.data?.status || '')
   const hasRuns = !!runs.data?.length
   const setupOpen = running || (showSetup ?? !hasRuns)
   // A ?run= left over from another recording falls back to the newest run here.
   const runId =
-    (selected && runs.data?.some((r) => r.id === selected) ? selected : null) ||
-    runs.data?.[0]?.id
+    (runs.data?.some((r) => r.id === params.get('run'))
+      ? params.get('run')
+      : null) || runs.data?.[0]?.id
   const progress = job.data?.progress
   // Until a model is picked, use the first one listed in VLM_MODELS.
-  const model = settings.model || config.data?.models[0] || ''
+  const model = settings.model || config.data?.model_options[0]?.id || ''
+  const selectedModel = config.data?.model_options.find(
+    (option) => option.id === model,
+  )
   const set = <K extends keyof VlmSettings>(key: K, value: VlmSettings[K]) =>
     setSettings({ ...settings, [key]: value })
   const start = () => {
@@ -111,9 +135,11 @@ export function VlmPanel({
           <h2>Run VLM</h2>
           <div className="actions">
             <span className="badge">
-              {config.data?.configured
-                ? 'API key configured'
-                : 'AIHUBMIX_API_KEY missing in .env.local'}
+              {selectedModel?.configured
+                ? `${selectedModel.provider_name} key configured`
+                : selectedModel
+                  ? `${selectedModel.key_env} missing in .env.local`
+                  : 'Loading model configuration…'}
             </span>
             {hasRuns && !running && (
               <button
@@ -174,14 +200,11 @@ export function VlmPanel({
               </label>
               <label>
                 Model
-                <select
+                <ModelPicker
                   value={model}
-                  onChange={(e) => set('model', e.target.value)}
-                >
-                  {(config.data?.models || []).map((m) => (
-                    <option key={m}>{m}</option>
-                  ))}
-                </select>
+                  options={config.data?.model_options || []}
+                  onChange={(value) => set('model', value)}
+                />
               </label>
               <label>
                 Prompt
@@ -259,7 +282,7 @@ export function VlmPanel({
                 className="primary"
                 disabled={
                   running ||
-                  !config.data?.configured ||
+                  !selectedModel?.configured ||
                   !settings.garment ||
                   !!asset.missing
                 }
@@ -296,6 +319,7 @@ export function VlmPanel({
           </div>
         )}
       </section>
+      <AssetBatches assetId={asset.id} />
       {runs.data && !runs.data.length ? (
         <div className="card empty">No VLM runs for this recording yet.</div>
       ) : (
@@ -306,12 +330,20 @@ export function VlmPanel({
               <select
                 aria-label="VLM run"
                 value={runId}
-                onChange={(e) => setSelected(e.target.value)}
+                onChange={(e) => {
+                  setParams(
+                    (current) => {
+                      current.set('run', e.target.value)
+                      return current
+                    },
+                    { replace: true },
+                  )
+                }}
               >
                 {runs.data.map((r) => (
                   <option key={r.id} value={r.id}>
                     {new Date(r.created_at).toLocaleString()} ·{' '}
-                    {String(r.settings.model)} ·{' '}
+                    {providerName(r.provider)} · {String(r.settings.model)} ·{' '}
                     {r.mode === 'two_stage' ? 'two-stage' : 'slide'} ·{' '}
                     {String(r.settings.prompt_id ?? 'v1')} · {r.counts.valid}{' '}
                     valid
@@ -323,6 +355,7 @@ export function VlmPanel({
               <RunResult
                 asset={asset}
                 runId={runId}
+                runs={runs.data}
                 draft={draft}
                 phases={phases}
               />
@@ -337,14 +370,28 @@ export function VlmPanel({
 function RunResult({
   asset,
   runId,
+  runs,
   draft,
   phases,
 }: {
   asset: Asset
   runId: string
+  runs: VlmRunSummary[]
   draft: Draft
   phases: Library['phases']
 }) {
+  const [compare, setCompare] = useState(false)
+  const [comparisonIds, setComparisonIds] = useState<string[]>([])
+  const candidates = runs.filter((item) => item.id !== runId)
+  const selectedComparisons = candidates.filter((item) =>
+    comparisonIds.includes(item.id),
+  )
+  const comparisons = useQueries({
+    queries: (compare ? selectedComparisons : []).map((item) => ({
+      queryKey: ['vlm-run', asset.id, item.id],
+      queryFn: () => api<VlmRun>(`/assets/${asset.id}/vlm/${item.id}`),
+    })),
+  })
   const video = useRef<HTMLVideoElement>(null)
   const tableScroll = useRef<HTMLDivElement>(null)
   const rowRefs = useRef<(HTMLTableRowElement | null)[]>([])
@@ -635,7 +682,72 @@ function RunResult({
         </div>
       </div>
       <div>
-        <span className="small muted">Human annotation</span>
+        <div className={styles.comparisonHeader}>
+          <span className="small muted">Human annotation</span>
+          <div className={styles.comparisonControls}>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={compare}
+                onChange={(e) => setCompare(e.target.checked)}
+              />
+              Compare
+            </label>
+            {compare && (
+              <Menu.Root>
+                <Menu.Trigger
+                  className={styles.comparisonTrigger}
+                  aria-label="Comparison results"
+                >
+                  {selectedComparisons.length
+                    ? `${selectedComparisons.length} selected`
+                    : 'Select results'}
+                  <IconChevronDown size={14} />
+                </Menu.Trigger>
+                <Menu.Portal>
+                  <Menu.Content
+                    className={`${pickerStyles.menu} ${styles.comparisonMenu}`}
+                    sideOffset={4}
+                    align="end"
+                  >
+                    {!candidates.length && (
+                      <Menu.Label className={pickerStyles.label}>
+                        No other results
+                      </Menu.Label>
+                    )}
+                    {candidates.map((item) => (
+                      <Menu.CheckboxItem
+                        className={pickerStyles.item}
+                        key={item.id}
+                        checked={comparisonIds.includes(item.id)}
+                        onSelect={(e) => e.preventDefault()}
+                        onCheckedChange={(checked) =>
+                          setComparisonIds((ids) =>
+                            checked
+                              ? [...ids, item.id]
+                              : ids.filter((id) => id !== item.id),
+                          )
+                        }
+                      >
+                        <span className={styles.comparisonIndicator}>
+                          <Menu.ItemIndicator>
+                            <IconCheck size={14} />
+                          </Menu.ItemIndicator>
+                        </span>
+                        <span className={styles.comparisonName}>
+                          {comparisonLabel(item)}
+                        </span>
+                        <span className={`badge ${styles.comparisonStatus}`}>
+                          {(item.status || 'completed').replaceAll('_', ' ')}
+                        </span>
+                      </Menu.CheckboxItem>
+                    ))}
+                  </Menu.Content>
+                </Menu.Portal>
+              </Menu.Root>
+            )}
+          </div>
+        </div>
         {track(
           draft.intervals.map((i) => ({
             start_ms: i.start_ms,
@@ -645,9 +757,37 @@ function RunResult({
           'Human annotation timeline',
         )}
         <span className="small muted">
-          Model ({String(value.settings.model)})
+          Model ({providerName(value.provider)} · {String(value.settings.model)}
+          )
         </span>
         {track(value.phases, 'Model prediction timeline')}
+        {compare &&
+          selectedComparisons.map((item, index) => {
+            const result = comparisons[index]
+            return (
+              <div key={item.id}>
+                <span className="small muted">{comparisonLabel(item)}</span>
+                {result.isPending ? (
+                  <p className="small muted" role="status">
+                    Loading comparison…
+                  </p>
+                ) : result.isError ? (
+                  <p className="small error" role="alert">
+                    {result.error.message}
+                  </p>
+                ) : result.data.phases.length ? (
+                  track(
+                    result.data.phases,
+                    `Comparison ${comparisonLabel(item)}`,
+                  )
+                ) : (
+                  <p className="small muted">
+                    No phase predictions · {item.status?.replaceAll('_', ' ')}
+                  </p>
+                )}
+              </div>
+            )
+          })}
       </div>
       <div ref={tableScroll} className={styles.vlmTableScroll}>
         <table>
@@ -717,4 +857,12 @@ function RunResult({
       </div>
     </div>
   )
+}
+
+function comparisonLabel(run: VlmRunSummary) {
+  const setup =
+    run.mode === 'two_stage'
+      ? 'two-stage'
+      : `step ${Number(run.settings.step_ms) / 1000}s · ±${Number(run.settings.context_ms) / 1000}s`
+  return `${providerName(run.provider)} · ${String(run.settings.model)} · ${setup} · ${String(run.settings.prompt_id ?? 'v1')} · ${new Date(run.created_at).toLocaleString()}`
 }

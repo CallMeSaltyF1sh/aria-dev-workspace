@@ -29,6 +29,8 @@ from .storage import ROOT, WORK, atomic_json, read_json
 # .env.local wins over the shell, so the project key is used even if one is exported.
 load_dotenv(ROOT / ".env.local", override=True)
 API_URL = os.environ.get("VLM_API_URL", "https://aihubmix.com/v1/chat/completions")
+GATEWAY_URL = "https://ai-gateway.vercel.sh/v1/chat/completions"
+GATEWAY_MODELS = ("alibaba/qwen3.8-27b",)
 LABELS = prompts.LABELS
 FRAME_CACHE_WIDTH = 1280  # Same cache the Frames & QC tab generates.
 COARSE_MAX_FRAMES = 60
@@ -74,22 +76,69 @@ def models():
     return list(dict.fromkeys(listed)) or ["qwen3-vl-plus"]
 
 
+def model_route(model):
+    if model.startswith("vercel:"):
+        slug = model.removeprefix("vercel:")
+        if slug not in GATEWAY_MODELS:
+            raise ValueError("Model is not in the Vercel AI Gateway model list.")
+        return {
+            "provider": "vercel",
+            "provider_name": "Vercel AI Gateway",
+            "model": slug,
+            "api_url": GATEWAY_URL,
+            "key_env": "AI_GATEWAY_API_KEY",
+        }
+    if model not in models():
+        raise ValueError("Model is not in VLM_MODELS. Add it to .env.local and restart.")
+    return {
+        "provider": "aihubmix",
+        "provider_name": "AIHubMix",
+        "model": model,
+        "api_url": API_URL,
+        "key_env": "AIHUBMIX_API_KEY",
+    }
+
+
+def route_key(route):
+    return (
+        api_key() if route["provider"] == "aihubmix" else os.environ.get("AI_GATEWAY_API_KEY", "")
+    )
+
+
+def model_options():
+    options = []
+    for model in [*models(), *("vercel:" + slug for slug in GATEWAY_MODELS)]:
+        route = model_route(model)
+        options.append({"id": model, **route, "configured": bool(route_key(route))})
+    return options
+
+
 def config():
-    return {"configured": bool(api_key()), "api_url": API_URL, "models": models()}
+    options = model_options()
+    return {
+        "configured": any(option["configured"] for option in options),
+        "api_url": API_URL,
+        "models": models(),
+        "model_options": options,
+    }
 
 
 def call(model, content, retries=3):
     """Return the model's text, or raise after `retries` failed requests."""
+    route = model_route(model)
+    key = route_key(route)
+    if not key:
+        raise RuntimeError(f"{route['key_env']} is not set. Add it to .env.local and restart.")
     body = {
-        "model": model,
+        "model": route["model"],
         "temperature": 0,
         "response_format": {"type": "json_object"},
         "messages": [{"role": "user", "content": content}],
     }
     request = urllib.request.Request(
-        API_URL,
+        route["api_url"],
         data=json.dumps(body).encode(),
-        headers={"Authorization": f"Bearer {api_key()}", "Content-Type": "application/json"},
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
     )
     error = None
     for attempt in range(retries):
@@ -98,7 +147,8 @@ def call(model, content, retries=3):
                 return json.load(response)["choices"][0]["message"]["content"]
         except urllib.error.HTTPError as failure:
             # Keep the provider's message, never the request headers.
-            error = f"HTTP {failure.code}: {failure.read().decode(errors='replace')[:300]}"
+            detail = failure.read().decode(errors="replace").replace(key, "[redacted]")
+            error = f"HTTP {failure.code}: {detail[:300]}"
             if failure.code in {400, 401, 403, 404}:
                 break
         except Exception as failure:
@@ -224,7 +274,10 @@ def merge(windows):
     return segments
 
 
-def save_run(asset, group, mode, settings, garment, prompt, started, counts, status, error, windows):
+def save_run(
+    asset, group, mode, settings, garment, prompt, started, counts, status, error, windows
+):
+    route = model_route(settings["model"])
     run_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:6]
     result = {
         "id": run_id,
@@ -233,8 +286,14 @@ def save_run(asset, group, mode, settings, garment, prompt, started, counts, sta
         "frame_set_id": group["id"],
         "created_at": datetime.now(UTC).isoformat(),
         "mode": mode,
-        "api_url": API_URL,
-        "settings": {**settings, "garment": garment},
+        "api_url": route["api_url"],
+        "provider": route["provider"],
+        "settings": {
+            **settings,
+            "model": route["model"],
+            "provider": route["provider"],
+            "garment": garment,
+        },
         "prompt_id": prompt["id"],
         "prompt_hash": prompt["hash"],
         # The wording itself, so the run stays readable even if prompts/ changes.
@@ -300,9 +359,7 @@ def run_two_stage(asset, group, folder, by_time, settings, garment, prompt, prog
         "Return only the JSON object with a non-empty segments list.",
     )
     if s1_status != "valid":
-        counts = {
-            s: int(s == s1_status) for s in ("valid", "invalid_output", "request_failed")
-        }
+        counts = {s: int(s == s1_status) for s in ("valid", "invalid_output", "request_failed")}
         window = {
             "start_ms": 0,
             "end_ms": total_end_ms,
@@ -462,9 +519,7 @@ def run_two_stage(asset, group, folder, by_time, settings, garment, prompt, prog
             incoming = refined[i - 1]
             win_status = incoming["status"]
             reason = (
-                f"{incoming['reason']} · {seg['reason']}"
-                if incoming["reason"]
-                else seg["reason"]
+                f"{incoming['reason']} · {seg['reason']}" if incoming["reason"] else seg["reason"]
             )
             error = incoming["error"]
             raw = incoming["raw"]
@@ -504,8 +559,9 @@ def run_two_stage(asset, group, folder, by_time, settings, garment, prompt, prog
 
 
 def run(asset, settings, progress=lambda *_: None):
-    if not api_key():
-        raise ValueError("AIHUBMIX_API_KEY is not set. Add it to .env.local and restart.")
+    route = model_route(settings["model"])
+    if not route_key(route):
+        raise ValueError(f"{route['key_env']} is not set. Add it to .env.local and restart.")
     garment = settings["garment"] or asset["study"].get("garment")
     if garment not in {"shirt", "jacket"}:
         raise ValueError("Choose the garment, or set it in Metadata.")
@@ -608,6 +664,9 @@ def summary(value):
         "mode": value.get("mode", value.get("settings", {}).get("mode", "slide")),
         "status": value.get("status", outcome(value["counts"])),
         "error": value.get("error"),
+        "provider": value.get(
+            "provider", "vercel" if value.get("api_url") == GATEWAY_URL else "aihubmix"
+        ),
     }
 
 

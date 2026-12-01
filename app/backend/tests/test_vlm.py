@@ -190,8 +190,9 @@ def test_call_does_not_wait_after_the_last_attempt(monkeypatch):
 
     monkeypatch.setattr(vlm.urllib.request, "urlopen", offline)
     monkeypatch.setattr(vlm.time, "sleep", sleeps.append)
+    monkeypatch.setattr(vlm, "api_key", lambda: "test")
     try:
-        vlm.call("m", [], retries=3)
+        vlm.call("qwen3-vl-plus", [], retries=3)
     except RuntimeError as error:
         assert "offline" in str(error)
     else:
@@ -225,7 +226,10 @@ def test_two_stage_run_refines_boundaries_to_tenth_second(client, video, monkeyp
 
     def fake(model, content):
         calls.append(content[0]["text"])
-        if "Segment the full timeline" in content[0]["text"] or "full recording" in content[0]["text"]:
+        if (
+            "Segment the full timeline" in content[0]["text"]
+            or "full recording" in content[0]["text"]
+        ):
             return json.dumps(
                 {
                     "segments": [
@@ -283,3 +287,75 @@ def test_two_stage_falls_back_to_coarse_on_boundary_failure(client, video, monke
     assert job["result"]["counts"] == {"valid": 1, "invalid_output": 0, "request_failed": 1}
     run = client.get(f"{url}/{job['result']['id']}").json()
     assert run["phases"][0] == {"label": "P0", "start_ms": 0, "end_ms": 600}
+
+
+def test_provider_catalog_keeps_keys_private(monkeypatch):
+    monkeypatch.setattr(vlm, "api_key", lambda: "hub-secret")
+    monkeypatch.setenv("AI_GATEWAY_API_KEY", "gateway-secret")
+    options = vlm.config()["model_options"]
+    gateway = next(o for o in options if o["provider"] == "vercel")
+    assert gateway["id"] == "vercel:alibaba/qwen3.8-27b"
+    assert gateway["model"] == "alibaba/qwen3.8-27b"
+    assert gateway["configured"] is True
+    assert "secret" not in json.dumps(options)
+
+
+@pytest.mark.parametrize(
+    "model,key,url,actual",
+    [
+        ("qwen3-vl-plus", "hub-secret", vlm.API_URL, "qwen3-vl-plus"),
+        ("vercel:alibaba/qwen3.8-27b", "gateway-secret", vlm.GATEWAY_URL, "alibaba/qwen3.8-27b"),
+    ],
+)
+def test_provider_request_routes(model, key, url, actual, monkeypatch):
+    import io
+
+    monkeypatch.setattr(vlm, "api_key", lambda: "hub-secret")
+    monkeypatch.setenv("AI_GATEWAY_API_KEY", "gateway-secret")
+    content = [{"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,abc"}}]
+
+    def respond(request, timeout):
+        assert request.full_url == url
+        assert request.get_header("Authorization") == "Bearer " + key
+        body = json.loads(request.data)
+        assert body["model"] == actual
+        assert body["messages"][0]["content"] == content
+        return io.BytesIO(json.dumps({"choices": [{"message": {"content": "ok"}}]}).encode())
+
+    monkeypatch.setattr(vlm.urllib.request, "urlopen", respond)
+    assert vlm.call(model, content) == "ok"
+
+
+def test_missing_gateway_key_does_not_fall_back(monkeypatch):
+    monkeypatch.setattr(vlm, "api_key", lambda: "hub-secret")
+    monkeypatch.delenv("AI_GATEWAY_API_KEY", raising=False)
+    with pytest.raises(RuntimeError, match="AI_GATEWAY_API_KEY"):
+        vlm.call("vercel:alibaba/qwen3.8-27b", [])
+    with pytest.raises(ValueError):
+        vlm.model_route("vercel:unknown")
+
+
+def test_gateway_run_saves_channel_and_actual_model(client, video, monkeypatch):
+    monkeypatch.setenv("AI_GATEWAY_API_KEY", "gateway-secret")
+    monkeypatch.setattr(
+        vlm, "call", lambda model, content: '{"label":"P0","reason":"Visible idle hands"}'
+    )
+    asset = client.post("/api/scan").json()["assets"][0]
+    url = f"/api/assets/{asset['id']}/vlm"
+    job = wait(
+        client,
+        client.post(
+            url,
+            json={
+                "model": "vercel:alibaba/qwen3.8-27b",
+                "garment": "shirt",
+                "workers": 1,
+            },
+        ).json(),
+    )
+    assert job["status"] == "completed", job
+    run = client.get(url + "/" + job["result"]["id"]).json()
+    assert run["provider"] == "vercel"
+    assert run["api_url"] == vlm.GATEWAY_URL
+    assert run["settings"]["model"] == "alibaba/qwen3.8-27b"
+    assert client.get(url).json()[0]["provider"] == "vercel"

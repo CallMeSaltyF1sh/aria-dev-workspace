@@ -22,6 +22,7 @@ from . import (
     prompts,
     vlm,
     vrs_export,
+    vlm_batches,
 )
 from .responses import (
     AssetOutput,
@@ -43,6 +44,7 @@ from .responses import (
     AnnotationImportPreview,
     AnnotationImportResult,
     VrsFileOutput,
+    VlmBatchOutput,
 )
 from .storage import DATA, LOCK, ROOT, WORK, asset_row, assets, digest, engine, jobs, source_path
 
@@ -411,6 +413,36 @@ class VlmInput(BaseModel):
     prompt_id: str | None = None  # None: the newest version in prompts/
 
 
+class BatchAssetInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    asset_id: str
+    garment: Literal["shirt", "jacket"]
+
+
+class BatchInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(default="", max_length=120)
+    assets: list[BatchAssetInput] = Field(min_length=1, max_length=100)
+    settings: VlmInput
+
+
+@app.post("/api/vlm/batches", response_model=VlmBatchOutput)
+def batch_create(body: BatchInput):
+    return vlm_batches.create(
+        body.name, [item.model_dump() for item in body.assets], body.settings.model_dump()
+    )
+
+
+@app.get("/api/vlm/batches", response_model=list[VlmBatchOutput])
+def batch_list(asset_id: str | None = None):
+    return vlm_batches.listing(asset_id)
+
+
+@app.get("/api/vlm/batches/{batch_id}", response_model=VlmBatchOutput)
+def batch_get(batch_id: str):
+    return vlm_batches.get(batch_id)
+
+
 @app.get("/api/vlm/config", response_model=VlmConfigOutput)
 def vlm_config():
     return vlm.config()
@@ -451,10 +483,9 @@ def prompt_create(body: PromptInput):
 
 @app.post("/api/assets/{asset_id}/vlm", response_model=JobOutput)
 def start_vlm(asset_id: str, body: VlmInput):
-    if not vlm.api_key():
-        raise ValueError("AIHUBMIX_API_KEY is not set. Add it to .env.local and restart.")
-    if body.model not in vlm.models():
-        raise ValueError("Model is not in VLM_MODELS. Add it to .env.local and restart.")
+    route = vlm.model_route(body.model)
+    if not vlm.route_key(route):
+        raise ValueError(f"{route['key_env']} is not set. Add it to .env.local and restart.")
     settings = body.model_dump()
     settings["prompt_id"] = prompts.get(body.prompt_id or prompts.latest())["id"]
     return services.submit_job(asset_id, "vlm", settings)
