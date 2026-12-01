@@ -118,11 +118,11 @@ Restart the launcher. The model picker now has a **Self-hosted vLLM** group, and
 sequenceDiagram
     autonumber
     actor R as Researcher
-    box rgb(240, 244, 250) Local machine
+    box rgba(90, 140, 255, 0.10) Local machine
         participant W as Dev Workspace
         participant T as SSH tunnel<br/>127.0.0.1:18000
     end
-    box rgb(255, 245, 232) GPU server
+    box rgba(255, 160, 60, 0.12) GPU server
         participant S as sshd
         participant V as vLLM<br/>127.0.0.1:18000
     end
