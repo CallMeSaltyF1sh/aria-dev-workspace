@@ -8,7 +8,7 @@ from . import prompts, services, vlm
 from .storage import LOCK, WORK, asset_row, atomic_json, engine, jobs, read_json
 
 FOLDER = WORK / "vlm_batches"
-TERMINAL = {"completed", "partially_completed", "failed", "interrupted"}
+TERMINAL = {"completed", "partially_completed", "failed", "interrupted", "cancelled"}
 
 
 def path(batch_id):
@@ -21,9 +21,7 @@ def path(batch_id):
 
 
 def create(name, items, settings):
-    route = vlm.model_route(settings["model"])
-    if not vlm.route_key(route):
-        raise ValueError(f"{route['key_env']} is not set. Add it to .env.local and restart.")
+    route = vlm.require_route(settings["model"])
     if len({item["asset_id"] for item in items}) != len(items):
         raise ValueError("Select each recording only once.")
     settings = {

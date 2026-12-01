@@ -22,10 +22,35 @@ import {
   type VlmRunSummary,
   type VlmSettings,
 } from './api'
+import { VlmExport } from './VlmExport'
 import styles from './Detail.module.css'
 import pickerStyles from './ModelPicker.module.css'
 import { AssetBatches } from './VlmBatch'
 import { ModelPicker, providerName } from './ModelPicker'
+
+type VlmProgressEvent = {
+  at: string
+  label: string
+  kind: 'start' | 'retry' | 'valid' | 'invalid_output' | 'request_failed'
+  attempt?: number
+  elapsed_s?: number
+  raw?: string
+  reasoning?: string
+  usage?: {
+    prompt_tokens?: number
+    completion_tokens?: number
+    total_tokens?: number
+    reasoning_tokens?: number
+  }
+  finish_reason?: string
+  error?: string
+}
+
+function reasoningLabel(value: unknown) {
+  if (value === 'low' || value === 'medium') return value
+  if (value === true) return 'on'
+  return null
+}
 
 export function VlmPanel({
   asset,
@@ -55,10 +80,12 @@ export function VlmPanel({
     width: 640,
     workers: 8,
     prompt_id: null,
+    reasoning: 'off',
   })
   const [jobId, setJobId] = useState<string | null>(null)
   // ?run=<id> opens that run, e.g. when coming from VLM Tasks.
   const [showSetup, setShowSetup] = useState<boolean | null>(null)
+  const [stopping, setStopping] = useState(false)
   const [error, setError] = useState('')
   const runs = useQuery({
     queryKey: ['vlm-runs', asset.id],
@@ -115,18 +142,40 @@ export function VlmPanel({
       ? params.get('run')
       : null) || runs.data?.[0]?.id
   const progress = job.data?.progress
+  const liveEvents = Array.isArray(progress?.events)
+    ? (progress.events as VlmProgressEvent[])
+    : []
   // Until a model is picked, use the first one listed in VLM_MODELS.
   const model = settings.model || config.data?.model_options[0]?.id || ''
   const selectedModel = config.data?.model_options.find(
     (option) => option.id === model,
   )
+  const hasReasoning = !!selectedModel?.reasoning
   const set = <K extends keyof VlmSettings>(key: K, value: VlmSettings[K]) =>
     setSettings({ ...settings, [key]: value })
   const start = () => {
     setError('')
-    api<Job>('/assets/' + asset.id + '/vlm', 'POST', { ...settings, model })
+    setStopping(false)
+    api<Job>('/assets/' + asset.id + '/vlm', 'POST', {
+      ...settings,
+      model,
+      reasoning: hasReasoning ? (settings.reasoning ?? 'off') : 'off',
+    })
       .then((j) => setJobId(j.id))
       .catch((e) => setError(e.message))
+  }
+  const stop = () => {
+    const id = job.data?.id
+    if (!id || stopping) return
+    setStopping(true)
+    setError('')
+    api<Job>(`/jobs/${id}/cancel`, 'POST')
+      .then((updated) => {
+        client.setQueryData(['job', latest], updated)
+        void client.invalidateQueries({ queryKey: ['jobs', asset.id] })
+      })
+      .catch((e) => setError(e.message))
+      .finally(() => setStopping(false))
   }
   return (
     <div className="stack">
@@ -136,7 +185,7 @@ export function VlmPanel({
           <div className="actions">
             <span className="badge">
               {selectedModel?.configured
-                ? `${selectedModel.provider_name} key configured`
+                ? `${selectedModel.provider_name} ${selectedModel.provider === 'self_hosted' ? 'URL' : 'key'} configured`
                 : selectedModel
                   ? `${selectedModel.key_env} missing in .env.local`
                   : 'Loading model configuration…'}
@@ -236,6 +285,24 @@ export function VlmPanel({
                   <option>jacket</option>
                 </select>
               </label>
+              {hasReasoning && (
+                <label>
+                  Reasoning
+                  <select
+                    value={settings.reasoning ?? 'off'}
+                    onChange={(e) =>
+                      set(
+                        'reasoning',
+                        e.target.value as VlmSettings['reasoning'],
+                      )
+                    }
+                  >
+                    <option value="off">Off</option>
+                    <option value="low">Low (≤8k)</option>
+                    <option value="medium">Medium (≤16k)</option>
+                  </select>
+                </label>
+              )}
               {settings.mode === 'slide' && (
                 <>
                   <label>
@@ -290,13 +357,21 @@ export function VlmPanel({
               >
                 {running ? 'Running…' : 'Run VLM'}
               </button>
+              {running && (
+                <button type="button" disabled={stopping} onClick={stop}>
+                  {stopping ? 'Stopping…' : 'Stop'}
+                </button>
+              )}
               <span className="small muted" role="status">
-                {running &&
-                  (progress?.stage === 'requesting'
+                {running
+                  ? progress?.stage === 'requesting'
                     ? `${progress.completed} / ${progress.total} requests`
                     : progress?.stage === 'coarse'
                       ? 'Stage 1: global overview…'
-                      : 'Preparing frames…')}
+                      : 'Preparing frames…'
+                  : job.data?.status === 'cancelled'
+                    ? 'Cancelled by user.'
+                    : ''}
               </span>
             </div>
             {running && (
@@ -311,10 +386,14 @@ export function VlmPanel({
               />
             )}
             {(error ||
-              (job.data?.status === 'failed' && !job.data.result?.id)) && (
+              (['failed', 'interrupted'].includes(job.data?.status || '') &&
+                !job.data?.result?.id)) && (
               <p className="error" role="alert">
                 {error || job.data?.error}
               </p>
+            )}
+            {(running || liveEvents.length > 0) && (
+              <LiveOutputLog events={liveEvents} running={running} />
             )}
           </div>
         )}
@@ -343,13 +422,17 @@ export function VlmPanel({
                 {runs.data.map((r) => (
                   <option key={r.id} value={r.id}>
                     {new Date(r.created_at).toLocaleString()} ·{' '}
-                    {providerName(r.provider)} · {String(r.settings.model)} ·{' '}
-                    {r.mode === 'two_stage' ? 'two-stage' : 'slide'} ·{' '}
+                    {providerName(r.provider)} · {String(r.settings.model)}
+                    {reasoningLabel(r.settings.reasoning)
+                      ? ` (reasoning: ${reasoningLabel(r.settings.reasoning)})`
+                      : ''}{' '}
+                    · {r.mode === 'two_stage' ? 'two-stage' : 'slide'} ·{' '}
                     {String(r.settings.prompt_id ?? 'v1')} · {r.counts.valid}{' '}
                     valid
                   </option>
                 ))}
               </select>
+              {runId && <VlmExport runs={[asset.id + '/' + runId]} />}
             </div>
             {runId && (
               <RunResult
@@ -362,6 +445,134 @@ export function VlmPanel({
             )}
           </section>
         )
+      )}
+    </div>
+  )
+}
+
+function formatUsage(usage?: VlmProgressEvent['usage']) {
+  if (!usage) return null
+  const parts: string[] = []
+  if (usage.prompt_tokens !== undefined) parts.push(`in ${usage.prompt_tokens}`)
+  if (usage.completion_tokens !== undefined)
+    parts.push(`out ${usage.completion_tokens}`)
+  if (usage.reasoning_tokens !== undefined)
+    parts.push(`reasoning ${usage.reasoning_tokens}`)
+  return parts.length ? parts.join(' · ') : null
+}
+
+function LiveOutputLog({
+  events,
+  running,
+}: {
+  events: VlmProgressEvent[]
+  running: boolean
+}) {
+  const [open, setOpen] = useState(running)
+  const listRef = useRef<HTMLDivElement>(null)
+  const stickRef = useRef(true)
+
+  useEffect(() => {
+    if (running) setOpen(true)
+  }, [running])
+
+  useEffect(() => {
+    const el = listRef.current
+    if (!el || !open || !stickRef.current) return
+    el.scrollTop = el.scrollHeight
+  }, [events.length, open])
+
+  const kindMeta = (kind: VlmProgressEvent['kind']) => {
+    if (kind === 'valid') return { text: 'valid', cls: styles.liveLogKindValid }
+    if (kind === 'retry') return { text: 'retry', cls: styles.liveLogKindWarn }
+    if (kind === 'invalid_output')
+      return { text: 'invalid', cls: styles.liveLogKindWarn }
+    if (kind === 'request_failed')
+      return { text: 'failed', cls: styles.liveLogKindError }
+    return { text: 'sending', cls: '' }
+  }
+
+  return (
+    <div className={styles.liveLog}>
+      <div className={styles.liveLogHead}>
+        <span className="small">
+          <strong>Live output</strong>
+          <span className="muted">
+            {' · '}
+            {events.length} {events.length === 1 ? 'event' : 'events'}
+            {running ? ' · waiting for responses…' : ''}
+          </span>
+        </span>
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {open ? 'Hide' : 'Show'}
+        </button>
+      </div>
+      {open && (
+        <div
+          ref={listRef}
+          className={styles.liveLogList}
+          onScroll={(e) => {
+            const el = e.currentTarget
+            stickRef.current =
+              el.scrollHeight - el.scrollTop - el.clientHeight < 48
+          }}
+        >
+          {!events.length ? (
+            <span className="small muted">Waiting for first VLM request…</span>
+          ) : (
+            events.map((ev, index) => {
+              const badge = kindMeta(ev.kind)
+              const usage = formatUsage(ev.usage)
+              const clock = ev.at
+                ? new Date(ev.at).toLocaleTimeString([], {
+                    hour12: false,
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                  })
+                : ''
+              return (
+                <div key={`${ev.at}-${index}`} className={styles.liveLogItem}>
+                  <div className={styles.liveLogMeta}>
+                    <span className="mono muted">{clock}</span>
+                    <span className={`${styles.liveLogKind} ${badge.cls}`}>
+                      {badge.text}
+                    </span>
+                    {ev.finish_reason === 'length' && (
+                      <span
+                        className={`${styles.liveLogKind} ${styles.liveLogKindWarn}`}
+                      >
+                        truncated
+                      </span>
+                    )}
+                    <strong>{ev.label}</strong>
+                    {ev.attempt && ev.attempt > 1 && (
+                      <span className="muted">attempt {ev.attempt}</span>
+                    )}
+                    {ev.elapsed_s !== undefined && (
+                      <span className="mono muted">{ev.elapsed_s}s</span>
+                    )}
+                    {usage && <span className="mono muted">{usage}</span>}
+                  </div>
+                  {ev.error && <div className="error">{ev.error}</div>}
+                  {ev.reasoning && (
+                    <details className={styles.responseDetails}>
+                      <summary className="small muted">
+                        Reasoning ({ev.reasoning.length} chars)
+                      </summary>
+                      <pre className={styles.liveLogPre}>{ev.reasoning}</pre>
+                    </details>
+                  )}
+                  {ev.raw && <pre className={styles.liveLogPre}>{ev.raw}</pre>}
+                </div>
+              )
+            })
+          )}
+        </div>
       )}
     </div>
   )
@@ -589,6 +800,9 @@ function RunResult({
             : `step ${Number(value.settings.step_ms) / 1000}s · context ±${Number(value.settings.context_ms) / 1000}s`}
           {' · prompt '}
           {value.prompt_id ?? 'v1'} ({value.prompt_hash})
+          {reasoningLabel(value.settings.reasoning)
+            ? ` · reasoning ${reasoningLabel(value.settings.reasoning)}`
+            : ''}
         </span>
       </div>
       {value.error && (

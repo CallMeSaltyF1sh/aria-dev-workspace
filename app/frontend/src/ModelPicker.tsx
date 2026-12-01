@@ -3,20 +3,30 @@ import {
   IconBrandVercel,
   IconCheck,
   IconChevronDown,
+  IconRoute,
+  IconServer,
 } from '@tabler/icons-react'
 import type { VlmModelOption } from './api'
 import styles from './ModelPicker.module.css'
 
+const PROVIDERS = ['aihubmix', 'vercel', 'openrouter', 'self_hosted'] as const
+
 export function ProviderIcon({ provider }: { provider: string }) {
-  return provider === 'vercel' ? (
-    <IconBrandVercel size={16} aria-hidden="true" />
-  ) : (
-    <img src="/providers/aihubmix.png" width={16} height={16} alt="" />
-  )
+  if (provider === 'vercel')
+    return <IconBrandVercel size={16} aria-hidden="true" />
+  if (provider === 'openrouter')
+    return <IconRoute size={16} aria-hidden="true" />
+  if (provider === 'self_hosted')
+    return <IconServer size={16} aria-hidden="true" />
+  return <img src="/providers/aihubmix.png" width={16} height={16} alt="" />
 }
 
 export const providerName = (provider: string) =>
-  provider === 'vercel' ? 'Vercel AI Gateway' : 'AIHubMix'
+  ({
+    vercel: 'Vercel AI Gateway',
+    openrouter: 'OpenRouter',
+    self_hosted: 'Self-hosted vLLM',
+  })[provider] ?? 'AIHubMix'
 
 export function ModelPicker({
   options,
@@ -38,7 +48,9 @@ export function ModelPicker({
       <Menu.Portal>
         <Menu.Content className={styles.menu} sideOffset={4} align="start">
           <Menu.RadioGroup value={value} onValueChange={onChange}>
-            {(['aihubmix', 'vercel'] as const).map((provider) => (
+            {PROVIDERS.filter((provider) =>
+              options.some((option) => option.provider === provider),
+            ).map((provider) => (
               <Menu.Group key={provider}>
                 <Menu.Label className={styles.label}>
                   {providerName(provider)}

@@ -1,0 +1,67 @@
+.wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.trigger {
+  min-height: 35px;
+  padding: 0 11px;
+  gap: 6px;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease;
+}
+.trigger:hover:not(:disabled) {
+  background: #f5f5f5;
+}
+.trigger:global(.primary):hover:not(:disabled) {
+  background: #2b2b2b;
+}
+.scope {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.trigger:global(.primary) .scope {
+  color: rgb(255 255 255 / 0.72);
+}
+.chevron {
+  margin-left: 1px;
+  opacity: 0.65;
+  transition: transform 140ms ease;
+}
+.trigger[data-state='open'] .chevron {
+  transform: rotate(180deg);
+}
+.menu {
+  min-width: 196px;
+}
+.menuLabel {
+  padding: 5px 8px 6px;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.separator {
+  height: 1px;
+  background: var(--line);
+  margin: 2px 0 4px;
+}
+.menuItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 13px;
+  outline: none;
+}
+.ext {
+  font-family: 'Geist Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+}
+.error {
+  color: #a8211a;
+  font-size: 12px;
+  max-width: 260px;
+}

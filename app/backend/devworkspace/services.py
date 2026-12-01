@@ -2,6 +2,7 @@ import hashlib
 import json
 import os
 import shutil
+import threading
 import uuid
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -26,6 +27,7 @@ from .storage import (
 )
 
 POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="media")
+CANCEL_EVENTS: dict[str, threading.Event] = {}
 PHASES = {
     "P0": {"name": "No garment action", "color": "#e4e4e7"},
     "P1": {"name": "Acquire garment", "color": "#f9e5ac"},
@@ -369,37 +371,58 @@ def submit_job(asset_id, kind, settings=None):
             "created_at": now(),
         }
         connection.execute(insert(jobs).values(**job))
+        cancel_event = threading.Event()
+        CANCEL_EVENTS[job["id"]] = cancel_event
 
     def work():
         try:
-            with engine.begin() as connection:
+            if cancel_event.is_set():
+                return
+            with LOCK, engine.begin() as connection:
+                if cancel_event.is_set():
+                    return
                 connection.execute(
                     update(jobs).where(jobs.c.id == job["id"]).values(status="running")
                 )
             if kind in {"frames", "vlm"}:
                 last_update = 0.0
                 last_stage = None
+                events = []
+                progress_lock = threading.Lock()
 
-                def progress(completed, total, stage):
+                def progress(completed, total, stage, event=None):
                     nonlocal last_update, last_stage
-                    clock = time.monotonic()
-                    if stage != last_stage or clock - last_update >= 0.25 or completed == total:
-                        with engine.begin() as connection:
-                            connection.execute(
-                                update(jobs)
-                                .where(jobs.c.id == job["id"])
-                                .values(
-                                    progress={
-                                        "completed": completed,
-                                        "total": total,
-                                        "stage": stage,
-                                    }
+                    if cancel_event.is_set():
+                        return
+                    with progress_lock:
+                        if event is not None:
+                            events.append(event)
+                            if len(events) > 80:
+                                del events[:-80]
+                        clock = time.monotonic()
+                        if (
+                            event is not None
+                            or stage != last_stage
+                            or clock - last_update >= 0.25
+                            or completed == total
+                        ):
+                            payload = {
+                                "completed": completed,
+                                "total": total,
+                                "stage": stage,
+                            }
+                            if events:
+                                payload["events"] = list(events)
+                            with engine.begin() as connection:
+                                connection.execute(
+                                    update(jobs)
+                                    .where(jobs.c.id == job["id"])
+                                    .values(progress=payload)
                                 )
-                            )
-                        last_update, last_stage = clock, stage
+                            last_update, last_stage = clock, stage
 
                 if kind == "vlm":
-                    result = vlm.run(asset, settings, progress)
+                    result = vlm.run(asset, settings, progress, cancel_event=cancel_event)
                 else:
                     result = frame_sets.summary(
                         create_frames(asset, settings, progress), asset["hash"]
@@ -407,7 +430,9 @@ def submit_job(asset_id, kind, settings=None):
             else:
                 output = media.make_proxy(source_path(asset["path"], exists=True), asset)
                 result = {"path": output.relative_to(WORK).as_posix()}
-            with engine.begin() as connection:
+            with LOCK, engine.begin() as connection:
+                if cancel_event.is_set():
+                    return
                 failed_run = kind == "vlm" and result.get("status") == "failed"
                 connection.execute(
                     update(jobs)
@@ -418,13 +443,43 @@ def submit_job(asset_id, kind, settings=None):
                         error=result.get("error") if failed_run else None,
                     )
                 )
+        except vlm.CancelledError:
+            with LOCK, engine.begin() as connection:
+                connection.execute(
+                    update(jobs)
+                    .where(jobs.c.id == job["id"])
+                    .values(status="cancelled", error="Cancelled by user.")
+                )
         except Exception as error:
-            with engine.begin() as connection:
+            with LOCK, engine.begin() as connection:
+                if cancel_event.is_set():
+                    return
                 connection.execute(
                     update(jobs)
                     .where(jobs.c.id == job["id"])
                     .values(status="failed", error=str(error))
                 )
+        finally:
+            with LOCK:
+                CANCEL_EVENTS.pop(job["id"], None)
 
     POOL.submit(work)
     return job
+
+
+def cancel_job(job_id):
+    with LOCK, engine.begin() as connection:
+        row = connection.execute(select(jobs).where(jobs.c.id == job_id)).mappings().first()
+        if row is None:
+            raise FileNotFoundError("Processing job not found.")
+        if row["status"] in {"queued", "running"}:
+            event = CANCEL_EVENTS.get(job_id)
+            if event is not None:
+                event.set()
+            connection.execute(
+                update(jobs)
+                .where(jobs.c.id == job_id)
+                .values(status="cancelled", error="Cancelled by user.")
+            )
+            row = connection.execute(select(jobs).where(jobs.c.id == job_id)).mappings().first()
+        return dict(row)

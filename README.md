@@ -59,9 +59,15 @@ AIHUBMIX_API_KEY=your_aihubmix_key_here
 AI_GATEWAY_API_KEY=your_vercel_gateway_key_here
 VLM_MODELS=qwen3-vl-plus
 VLM_API_URL=https://aihubmix.com/v1/chat/completions
+# Optional: OpenRouter, alongside AIHubMix. These models are added to the dropdown.
+OPENROUTER_API_KEY=your_openrouter_key_here
+OPENROUTER_MODELS=qwen/qwen3.5-9b
+# Optional: your own vLLM server (no key), e.g. through an SSH tunnel.
+SELF_HOSTED_API_URL=http://127.0.0.1:18000/v1/chat/completions
+SELF_HOSTED_MODELS=Qwen/Qwen3.5-9B
 ```
 
-The model picker groups options by API channel and shows its icon. Vercel offers `alibaba/qwen3.8-27b`; AIHubMix options come from `VLM_MODELS`. Only the selected channel needs a key. Each request uses that channel’s endpoint and key, without falling back to another channel. Saved results include the channel, actual model ID and API endpoint.
+The model picker groups options by API channel and shows its icon. Vercel offers `alibaba/qwen3.8-27b`; AIHubMix options come from `VLM_MODELS`. A model listed only in `OPENROUTER_MODELS` is sent to OpenRouter with `OPENROUTER_API_KEY`. A model listed in `SELF_HOSTED_MODELS` is sent to `SELF_HOSTED_API_URL` without a key. Only the selected channel needs a key (or, for the self-hosted server, its URL). Each request uses that channel’s endpoint and key, without falling back to another channel. Saved results include the channel, actual model ID and API endpoint. For OpenRouter and self-hosted models, **Reasoning** turns thinking on with a token budget; on the self-hosted server it switches Qwen thinking through `chat_template_kwargs`.
 
 Use model IDs allowed by your key. Never put a real key in `.env.example`; `.env.local` is ignored by Git. Restart the backend after editing. The “API key configured” indicator checks only that a key is present, not that it is valid or has permission to use the selected model.
 
@@ -77,7 +83,7 @@ Batch manifests are stored in `workspace/vlm_batches/<batch_id>.json`; child job
 
 ### Prompt versions
 
-The VLM prompt lives in the repository as `prompts/v1.json`, `prompts/v2.json`, …; `v1` is the prompt ported from the DM2350 pilot. In **Prompt Library**, open a version and choose **New version from …** to edit its context, phase definitions and guidance, with a live preview of the full prompt. The description of the frames and the JSON answer format are fixed, so every version uses the same labels and output. Saving writes a new file and never changes an existing one; **commit the new file** so teammates get it. VLM Run uses the newest version unless you pick one, and each run records the version, its hash and its wording, so results stay comparable. **VLM Tasks** lists every run with its recording, prompt version, setup and how many targets were answered; click a run to open it in that recording's VLM Run tab. The VLM Run timeline supports comparing saved results for the same recording; aggregate Evaluation is planned.
+The VLM prompt lives in the repository as `prompts/v1.json`, `prompts/v2.json`, …; `v1` is the prompt ported from the DM2350 pilot. In **Prompt Library**, open a version and choose **New version from …** to edit its context, phase definitions and guidance, with a live preview of the full prompt. The description of the frames and the JSON answer format are fixed, so every version uses the same labels and output. Saving writes a new file and never changes an existing one; **commit the new file** so teammates get it. VLM Run uses the newest version unless you pick one, and each run records the version, its hash and its wording, so results stay comparable. **VLM Tasks** lists every run with its recording, prompt version, setup and how many targets were answered; click a run to open it in that recording's VLM Run tab. To compare runs with annotations, export them as CSV or JSON from **VLM Tasks** (ticked runs, or all shown) or from a run's **Export** in VLM Run. Each run becomes one file named `<video name>_<run id>`; several runs download as one zip. A file has one row per final phase segment (`phase`, `start_ms`, `end_ms`, `[start_ms,end_ms)`) with the run's model, endpoint, reasoning, prompt version and `source_hash`, using the same `video_id`, `source_hash` and phase columns as the annotation export so the two join directly. The VLM Run timeline supports comparing saved results for the same recording; aggregate Evaluation is planned.
 
 ## 2. Project directories
 

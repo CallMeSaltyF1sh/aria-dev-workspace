@@ -90,7 +90,7 @@ class JobOutput(BaseModel):
     asset_id: str
     kind: str
     key: str
-    status: Literal["queued", "running", "completed", "failed", "interrupted"]
+    status: Literal["queued", "running", "completed", "failed", "interrupted", "cancelled"]
     created_at: str | None = None
     result: dict[str, Any] | None = None
     error: str | None = None
@@ -175,11 +175,12 @@ class AnnotationExportSummary(BaseModel):
 class VlmModelOption(BaseModel):
     id: str
     model: str
-    provider: Literal["aihubmix", "vercel"]
+    provider: Literal["aihubmix", "vercel", "openrouter", "self_hosted"]
     provider_name: str
     key_env: str
     api_url: str
     configured: bool
+    reasoning: bool = False
 
 
 class VlmConfigOutput(BaseModel):
@@ -212,7 +213,7 @@ class PromptOutput(PromptSummary, PromptPreview):
 
 
 class VlmRunSummary(BaseModel):
-    provider: Literal["aihubmix", "vercel"] = "aihubmix"
+    provider: Literal["aihubmix", "vercel", "openrouter", "self_hosted"] = "aihubmix"
     id: str
     created_at: str
     mode: str = "slide"

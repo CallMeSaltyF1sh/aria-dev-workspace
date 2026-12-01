@@ -554,6 +554,26 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/vlm/export': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Vlm Export
+     * @description `run`: repeated "<asset_id>/<run_id>"; omitted exports every saved run.
+     */
+    get: operations['vlm_export_api_vlm_export_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/assets/{asset_id}/vlm/{run_id}': {
     parameters: {
       query?: never
@@ -582,6 +602,23 @@ export interface paths {
     get: operations['job_status_api_jobs__job_id__get']
     put?: never
     post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/jobs/{job_id}/cancel': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Cancel Job */
+    post: operations['cancel_job_api_jobs__job_id__cancel_post']
     delete?: never
     options?: never
     head?: never
@@ -1017,7 +1054,13 @@ export interface components {
        * Status
        * @enum {string}
        */
-      status: 'queued' | 'running' | 'completed' | 'failed' | 'interrupted'
+      status:
+        | 'queued'
+        | 'running'
+        | 'completed'
+        | 'failed'
+        | 'interrupted'
+        | 'cancelled'
       /** Created At */
       created_at?: string | null
       /** Result */
@@ -1290,6 +1333,12 @@ export interface components {
       workers: number
       /** Prompt Id */
       prompt_id?: string | null
+      /**
+       * Reasoning
+       * @default off
+       * @enum {string}
+       */
+      reasoning: 'off' | 'low' | 'medium'
     }
     /** VlmModelOption */
     VlmModelOption: {
@@ -1301,7 +1350,7 @@ export interface components {
        * Provider
        * @enum {string}
        */
-      provider: 'aihubmix' | 'vercel'
+      provider: 'aihubmix' | 'vercel' | 'openrouter' | 'self_hosted'
       /** Provider Name */
       provider_name: string
       /** Key Env */
@@ -1310,6 +1359,11 @@ export interface components {
       api_url: string
       /** Configured */
       configured: boolean
+      /**
+       * Reasoning
+       * @default false
+       */
+      reasoning: boolean
     }
     /** VlmPhaseOutput */
     VlmPhaseOutput: {
@@ -1327,7 +1381,7 @@ export interface components {
        * @default aihubmix
        * @enum {string}
        */
-      provider: 'aihubmix' | 'vercel'
+      provider: 'aihubmix' | 'vercel' | 'openrouter' | 'self_hosted'
       /** Id */
       id: string
       /** Created At */
@@ -1371,7 +1425,7 @@ export interface components {
        * @default aihubmix
        * @enum {string}
        */
-      provider: 'aihubmix' | 'vercel'
+      provider: 'aihubmix' | 'vercel' | 'openrouter' | 'self_hosted'
       /** Id */
       id: string
       /** Created At */
@@ -1424,7 +1478,7 @@ export interface components {
        * @default aihubmix
        * @enum {string}
        */
-      provider: 'aihubmix' | 'vercel'
+      provider: 'aihubmix' | 'vercel' | 'openrouter' | 'self_hosted'
       /** Id */
       id: string
       /** Created At */
@@ -2680,6 +2734,38 @@ export interface operations {
       }
     }
   }
+  vlm_export_api_vlm_export_get: {
+    parameters: {
+      query: {
+        format: 'csv' | 'json'
+        run?: string[] | null
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
   vlm_run_api_assets__asset_id__vlm__run_id__get: {
     parameters: {
       query?: never
@@ -2713,6 +2799,37 @@ export interface operations {
     }
   }
   job_status_api_jobs__job_id__get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        job_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['JobOutput']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  cancel_job_api_jobs__job_id__cancel_post: {
     parameters: {
       query?: never
       header?: never

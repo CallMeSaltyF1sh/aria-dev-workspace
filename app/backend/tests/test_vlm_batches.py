@@ -99,3 +99,30 @@ def test_batch_failure_does_not_hide_other_results(client, video, monkeypatch):
     interrupted = client.get("/api/vlm/batches/" + batch["id"]).json()
     assert interrupted["status"] == "interrupted"
     assert interrupted["children"][1]["run_id"] is None
+
+
+def test_batch_passes_reasoning_to_self_hosted_runs(client, video, monkeypatch):
+    asset = client.post("/api/scan").json()["assets"][0]
+    monkeypatch.setenv("SELF_HOSTED_MODELS", "Qwen/Qwen3.5-9B")
+    monkeypatch.setenv("SELF_HOSTED_API_URL", "http://127.0.0.1:18000/v1/chat/completions")
+    seen = []
+
+    def fake(model, content, reasoning="off"):
+        seen.append(reasoning)
+        return '{"label":"P1","reason":"Garment visible"}'
+
+    monkeypatch.setattr(vlm, "call", fake)
+    body = {
+        "assets": [{"asset_id": asset["id"], "garment": "shirt"}],
+        "settings": {"model": "Qwen/Qwen3.5-9B", "workers": 1, "reasoning": "low"},
+    }
+    response = client.post("/api/vlm/batches", json=body)
+    assert response.status_code == 200, response.text
+    batch = finished(client, response.json()["id"])
+    assert batch["status"] == "completed"
+    assert batch["settings"]["reasoning"] == "low"
+    child = batch["children"][0]
+    run = client.get(f"/api/assets/{child['asset_id']}/vlm/{child['run_id']}").json()
+    assert run["provider"] == "self_hosted"
+    assert run["settings"]["reasoning"] == "low"
+    assert seen and set(seen) == {"low"}
