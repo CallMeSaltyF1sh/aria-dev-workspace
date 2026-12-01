@@ -175,7 +175,12 @@ function NewBatch({ onClose }: { onClose: () => void }) {
     try {
       const batch = await api<VlmBatch>('/vlm/batches', 'POST', {
         name,
-        settings: { ...settings, model, prompt_id: prompt },
+        settings: {
+          ...settings,
+          model,
+          prompt_id: prompt,
+          reasoning: chosenModel?.reasoning ? settings.reasoning : 'off',
+        },
         assets: Object.entries(selected).map(([asset_id, garment]) => ({
           asset_id,
           garment,
@@ -312,6 +317,22 @@ function NewBatch({ onClose }: { onClose: () => void }) {
               disabled={busy}
             />
           </label>
+          {chosenModel?.reasoning && (
+            <label>
+              Reasoning
+              <select
+                value={settings.reasoning}
+                onChange={(e) =>
+                  field('reasoning', e.target.value as VlmSettings['reasoning'])
+                }
+                disabled={busy}
+              >
+                <option value="off">Off</option>
+                <option value="low">Low (≤8k)</option>
+                <option value="medium">Medium (≤16k)</option>
+              </select>
+            </label>
+          )}
         </div>
         <div className={styles.selectionHeader}>
           <strong>Recordings · {count} selected</strong>
@@ -477,6 +498,9 @@ export function BatchDetail({ id }: { id: string }) {
           {providerName(value.provider)} · {value.model} ·{' '}
           {String(value.settings.prompt_id)} ·{' '}
           {String(value.settings.mode).replaceAll('_', '-')}
+          {value.settings.reasoning && value.settings.reasoning !== 'off'
+            ? ` · reasoning ${String(value.settings.reasoning)}`
+            : ''}
         </p>
       </div>
       <p className="small muted">
