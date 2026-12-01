@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import * as Menu from '@radix-ui/react-dropdown-menu'
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  IconCheck,
   IconChevronDown,
   IconChevronUp,
   IconPlayerPause,
@@ -21,6 +23,7 @@ import {
   type VlmSettings,
 } from './api'
 import styles from './Detail.module.css'
+import pickerStyles from './ModelPicker.module.css'
 import { ModelPicker, providerName } from './ModelPicker'
 
 export function VlmPanel({
@@ -326,6 +329,7 @@ export function VlmPanel({
               <RunResult
                 asset={asset}
                 runId={runId}
+                runs={runs.data}
                 draft={draft}
                 phases={phases}
               />
@@ -340,14 +344,28 @@ export function VlmPanel({
 function RunResult({
   asset,
   runId,
+  runs,
   draft,
   phases,
 }: {
   asset: Asset
   runId: string
+  runs: VlmRunSummary[]
   draft: Draft
   phases: Library['phases']
 }) {
+  const [compare, setCompare] = useState(false)
+  const [comparisonIds, setComparisonIds] = useState<string[]>([])
+  const candidates = runs.filter((item) => item.id !== runId)
+  const selectedComparisons = candidates.filter((item) =>
+    comparisonIds.includes(item.id),
+  )
+  const comparisons = useQueries({
+    queries: (compare ? selectedComparisons : []).map((item) => ({
+      queryKey: ['vlm-run', asset.id, item.id],
+      queryFn: () => api<VlmRun>(`/assets/${asset.id}/vlm/${item.id}`),
+    })),
+  })
   const video = useRef<HTMLVideoElement>(null)
   const tableScroll = useRef<HTMLDivElement>(null)
   const rowRefs = useRef<(HTMLTableRowElement | null)[]>([])
@@ -638,7 +656,67 @@ function RunResult({
         </div>
       </div>
       <div>
-        <span className="small muted">Human annotation</span>
+        <div className={styles.comparisonHeader}>
+          <span className="small muted">Human annotation</span>
+          <div className={styles.comparisonControls}>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={compare}
+                onChange={(e) => setCompare(e.target.checked)}
+              />
+              Compare
+            </label>
+            {compare && (
+              <Menu.Root>
+                <Menu.Trigger
+                  className={styles.comparisonTrigger}
+                  aria-label="Comparison results"
+                >
+                  {selectedComparisons.length
+                    ? `${selectedComparisons.length} selected`
+                    : 'Select results'}
+                  <IconChevronDown size={14} />
+                </Menu.Trigger>
+                <Menu.Portal>
+                  <Menu.Content
+                    className={`${pickerStyles.menu} ${styles.comparisonMenu}`}
+                    sideOffset={4}
+                    align="end"
+                  >
+                    {!candidates.length && (
+                      <Menu.Label className={pickerStyles.label}>
+                        No other results
+                      </Menu.Label>
+                    )}
+                    {candidates.map((item) => (
+                      <Menu.CheckboxItem
+                        className={pickerStyles.item}
+                        key={item.id}
+                        checked={comparisonIds.includes(item.id)}
+                        onSelect={(e) => e.preventDefault()}
+                        onCheckedChange={(checked) =>
+                          setComparisonIds((ids) =>
+                            checked
+                              ? [...ids, item.id]
+                              : ids.filter((id) => id !== item.id),
+                          )
+                        }
+                      >
+                        <span className={styles.comparisonIndicator}>
+                          <Menu.ItemIndicator>
+                            <IconCheck size={14} />
+                          </Menu.ItemIndicator>
+                        </span>
+                        <span>{comparisonLabel(item)}</span>
+                      </Menu.CheckboxItem>
+                    ))}
+                  </Menu.Content>
+                </Menu.Portal>
+              </Menu.Root>
+            )}
+          </div>
+        </div>
         {track(
           draft.intervals.map((i) => ({
             start_ms: i.start_ms,
@@ -652,6 +730,33 @@ function RunResult({
           )
         </span>
         {track(value.phases, 'Model prediction timeline')}
+        {compare &&
+          selectedComparisons.map((item, index) => {
+            const result = comparisons[index]
+            return (
+              <div key={item.id}>
+                <span className="small muted">{comparisonLabel(item)}</span>
+                {result.isPending ? (
+                  <p className="small muted" role="status">
+                    Loading comparison…
+                  </p>
+                ) : result.isError ? (
+                  <p className="small error" role="alert">
+                    {result.error.message}
+                  </p>
+                ) : result.data.phases.length ? (
+                  track(
+                    result.data.phases,
+                    `Comparison ${comparisonLabel(item)}`,
+                  )
+                ) : (
+                  <p className="small muted">
+                    No phase predictions · {item.status?.replaceAll('_', ' ')}
+                  </p>
+                )}
+              </div>
+            )
+          })}
       </div>
       <div ref={tableScroll} className={styles.vlmTableScroll}>
         <table>
@@ -721,4 +826,12 @@ function RunResult({
       </div>
     </div>
   )
+}
+
+function comparisonLabel(run: VlmRunSummary) {
+  const setup =
+    run.mode === 'two_stage'
+      ? 'two-stage'
+      : `step ${Number(run.settings.step_ms) / 1000}s · ±${Number(run.settings.context_ms) / 1000}s`
+  return `${providerName(run.provider)} · ${String(run.settings.model)} · ${setup} · ${String(run.settings.prompt_id ?? 'v1')} · ${new Date(run.created_at).toLocaleString()}`
 }

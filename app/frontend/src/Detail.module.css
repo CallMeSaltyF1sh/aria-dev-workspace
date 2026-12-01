@@ -356,3 +356,41 @@
   box-shadow: inset 3px 0 0 #171717;
   font-weight: 600;
 }
+
+.comparisonHeader,
+.comparisonControls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.comparisonHeader {
+  justify-content: space-between;
+}
+.comparisonControls {
+  margin-left: auto;
+}
+.comparisonControls label {
+  margin: 0;
+  font-size: 12px;
+}
+.comparisonTrigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  font-size: 12px;
+}
+.comparisonMenu {
+  max-width: min(720px, calc(100vw - 32px));
+}
+.comparisonMenu [role='menuitemcheckbox'] {
+  align-items: flex-start;
+}
+.comparisonIndicator {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px !important;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
