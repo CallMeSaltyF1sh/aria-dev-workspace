@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api, type VlmRunListItem } from './api'
+import { providerName } from './ModelPicker'
 
 const setup = (run: VlmRunListItem) =>
   run.mode === 'two_stage'
@@ -94,7 +95,9 @@ export function TasksPage() {
                         {(run.status || 'completed').replaceAll('_', ' ')}
                       </span>
                     </td>
-                    <td className="small">{setup(run)}</td>
+                    <td className="small">
+                      {providerName(run.provider)} · {setup(run)}
+                    </td>
                     <td className="small">{answers(run)}</td>
                   </tr>
                 ))}

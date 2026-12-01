@@ -21,6 +21,7 @@ import {
   type VlmSettings,
 } from './api'
 import styles from './Detail.module.css'
+import { ModelPicker, providerName } from './ModelPicker'
 
 export function VlmPanel({
   asset,
@@ -95,7 +96,10 @@ export function VlmPanel({
     runs.data?.[0]?.id
   const progress = job.data?.progress
   // Until a model is picked, use the first one listed in VLM_MODELS.
-  const model = settings.model || config.data?.models[0] || ''
+  const model = settings.model || config.data?.model_options[0]?.id || ''
+  const selectedModel = config.data?.model_options.find(
+    (option) => option.id === model,
+  )
   const set = <K extends keyof VlmSettings>(key: K, value: VlmSettings[K]) =>
     setSettings({ ...settings, [key]: value })
   const start = () => {
@@ -111,9 +115,11 @@ export function VlmPanel({
           <h2>Run VLM</h2>
           <div className="actions">
             <span className="badge">
-              {config.data?.configured
-                ? 'API key configured'
-                : 'AIHUBMIX_API_KEY missing in .env.local'}
+              {selectedModel?.configured
+                ? `${selectedModel.provider_name} key configured`
+                : selectedModel
+                  ? `${selectedModel.key_env} missing in .env.local`
+                  : 'Loading model configuration…'}
             </span>
             {hasRuns && !running && (
               <button
@@ -174,14 +180,11 @@ export function VlmPanel({
               </label>
               <label>
                 Model
-                <select
+                <ModelPicker
                   value={model}
-                  onChange={(e) => set('model', e.target.value)}
-                >
-                  {(config.data?.models || []).map((m) => (
-                    <option key={m}>{m}</option>
-                  ))}
-                </select>
+                  options={config.data?.model_options || []}
+                  onChange={(value) => set('model', value)}
+                />
               </label>
               <label>
                 Prompt
@@ -259,7 +262,7 @@ export function VlmPanel({
                 className="primary"
                 disabled={
                   running ||
-                  !config.data?.configured ||
+                  !selectedModel?.configured ||
                   !settings.garment ||
                   !!asset.missing
                 }
@@ -311,7 +314,7 @@ export function VlmPanel({
                 {runs.data.map((r) => (
                   <option key={r.id} value={r.id}>
                     {new Date(r.created_at).toLocaleString()} ·{' '}
-                    {String(r.settings.model)} ·{' '}
+                    {providerName(r.provider)} · {String(r.settings.model)} ·{' '}
                     {r.mode === 'two_stage' ? 'two-stage' : 'slide'} ·{' '}
                     {String(r.settings.prompt_id ?? 'v1')} · {r.counts.valid}{' '}
                     valid
@@ -645,7 +648,8 @@ function RunResult({
           'Human annotation timeline',
         )}
         <span className="small muted">
-          Model ({String(value.settings.model)})
+          Model ({providerName(value.provider)} · {String(value.settings.model)}
+          )
         </span>
         {track(value.phases, 'Model prediction timeline')}
       </div>

@@ -1138,6 +1138,8 @@ export interface components {
       api_url: string
       /** Models */
       models: string[]
+      /** Model Options */
+      model_options: components['schemas']['VlmModelOption'][]
     }
     /** VlmInput */
     VlmInput: {
@@ -1183,6 +1185,26 @@ export interface components {
       /** Prompt Id */
       prompt_id?: string | null
     }
+    /** VlmModelOption */
+    VlmModelOption: {
+      /** Id */
+      id: string
+      /** Model */
+      model: string
+      /**
+       * Provider
+       * @enum {string}
+       */
+      provider: 'aihubmix' | 'vercel'
+      /** Provider Name */
+      provider_name: string
+      /** Key Env */
+      key_env: string
+      /** Api Url */
+      api_url: string
+      /** Configured */
+      configured: boolean
+    }
     /** VlmPhaseOutput */
     VlmPhaseOutput: {
       /** Label */
@@ -1194,6 +1216,12 @@ export interface components {
     }
     /** VlmRunListItem */
     VlmRunListItem: {
+      /**
+       * Provider
+       * @default aihubmix
+       * @enum {string}
+       */
+      provider: 'aihubmix' | 'vercel'
       /** Id */
       id: string
       /** Created At */
@@ -1232,6 +1260,12 @@ export interface components {
     }
     /** VlmRunOutput */
     VlmRunOutput: {
+      /**
+       * Provider
+       * @default aihubmix
+       * @enum {string}
+       */
+      provider: 'aihubmix' | 'vercel'
       /** Id */
       id: string
       /** Created At */
@@ -1279,6 +1313,12 @@ export interface components {
     }
     /** VlmRunSummary */
     VlmRunSummary: {
+      /**
+       * Provider
+       * @default aihubmix
+       * @enum {string}
+       */
+      provider: 'aihubmix' | 'vercel'
       /** Id */
       id: string
       /** Created At */

@@ -172,10 +172,21 @@ class AnnotationExportSummary(BaseModel):
     missing_source_count: int
 
 
+class VlmModelOption(BaseModel):
+    id: str
+    model: str
+    provider: Literal["aihubmix", "vercel"]
+    provider_name: str
+    key_env: str
+    api_url: str
+    configured: bool
+
+
 class VlmConfigOutput(BaseModel):
     configured: bool
     api_url: str
     models: list[str]
+    model_options: list[VlmModelOption]
 
 
 class PromptSummary(BaseModel):
@@ -201,6 +212,7 @@ class PromptOutput(PromptSummary, PromptPreview):
 
 
 class VlmRunSummary(BaseModel):
+    provider: Literal["aihubmix", "vercel"] = "aihubmix"
     id: str
     created_at: str
     mode: str = "slide"

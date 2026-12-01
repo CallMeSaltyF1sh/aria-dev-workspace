@@ -46,7 +46,7 @@ An empty Data Library on first launch is expected: add recordings as described b
 
 ### Optional: VLM API key
 
-VLM Run reads `AIHUBMIX_API_KEY` and `VLM_MODELS` (the models offered in its dropdown; the first is the default) from `.env.local` in the repository root (ignored by Git) when the backend starts:
+VLM Run supports AIHubMix and Vercel AI Gateway. It reads `AIHUBMIX_API_KEY`, `AI_GATEWAY_API_KEY` and `VLM_MODELS` (AIHubMix models offered in the dropdown; the first is the default) from `.env.local` in the repository root (ignored by Git) when the backend starts:
 
 ```sh
 test -e .env.local || cp .env.example .env.local
@@ -55,10 +55,13 @@ test -e .env.local || cp .env.example .env.local
 Edit `.env.local` without replacing any other keys already in it:
 
 ```dotenv
-AIHUBMIX_API_KEY=your_key_here
+AIHUBMIX_API_KEY=your_aihubmix_key_here
+AI_GATEWAY_API_KEY=your_vercel_gateway_key_here
 VLM_MODELS=qwen3-vl-plus
 VLM_API_URL=https://aihubmix.com/v1/chat/completions
 ```
+
+The model picker groups options by API channel and shows its icon. Vercel offers `alibaba/qwen3.8-27b`; AIHubMix options come from `VLM_MODELS`. Only the selected channel needs a key. Each request uses that channel’s endpoint and key, without falling back to another channel. Saved results include the channel, actual model ID and API endpoint.
 
 Use model IDs allowed by your key. Never put a real key in `.env.example`; `.env.local` is ignored by Git. Restart the backend after editing. The “API key configured” indicator checks only that a key is present, not that it is valid or has permission to use the selected model.
 

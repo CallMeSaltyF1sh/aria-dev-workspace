@@ -451,10 +451,9 @@ def prompt_create(body: PromptInput):
 
 @app.post("/api/assets/{asset_id}/vlm", response_model=JobOutput)
 def start_vlm(asset_id: str, body: VlmInput):
-    if not vlm.api_key():
-        raise ValueError("AIHUBMIX_API_KEY is not set. Add it to .env.local and restart.")
-    if body.model not in vlm.models():
-        raise ValueError("Model is not in VLM_MODELS. Add it to .env.local and restart.")
+    route = vlm.model_route(body.model)
+    if not vlm.route_key(route):
+        raise ValueError(f"{route['key_env']} is not set. Add it to .env.local and restart.")
     settings = body.model_dump()
     settings["prompt_id"] = prompts.get(body.prompt_id or prompts.latest())["id"]
     return services.submit_job(asset_id, "vlm", settings)
