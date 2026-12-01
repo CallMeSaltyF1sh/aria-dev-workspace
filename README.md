@@ -46,7 +46,10 @@ An empty Data Library on first launch is expected: add recordings as described b
 
 ### Optional: VLM API key
 
-VLM Run supports AIHubMix and Vercel AI Gateway. It reads `AIHUBMIX_API_KEY`, `AI_GATEWAY_API_KEY` and `VLM_MODELS` (AIHubMix models offered in the dropdown; the first is the default) from `.env.local` in the repository root (ignored by Git) when the backend starts:
+> [!IMPORTANT]
+> **All MP4 recordings sent to third-party APIs (AIHubMix, OpenRouter or any other provider) come from the pilot study.** To protect participants' privacy and comply with data privacy requirements, inference on the formal recordings will run on GPUs in the KTH compute cluster, and the data will stay entirely local.
+
+VLM Run supports AIHubMix, Vercel AI Gateway, OpenRouter and a self-hosted vLLM server. It reads `AIHUBMIX_API_KEY`, `AI_GATEWAY_API_KEY`, `OPENROUTER_API_KEY`, `SELF_HOSTED_API_URL` and the model lists `VLM_MODELS` (AIHubMix; the first listed model is the default), `OPENROUTER_MODELS` and `SELF_HOSTED_MODELS` from `.env.local` in the repository root (ignored by Git) when the backend starts:
 
 ```sh
 test -e .env.local || cp .env.example .env.local
