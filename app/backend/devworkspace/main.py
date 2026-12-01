@@ -4,6 +4,7 @@ import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
+from urllib.parse import quote
 
 from alembic import command
 from alembic.config import Config
@@ -21,6 +22,7 @@ from . import (
     annotation_imports,
     prompts,
     vlm,
+    vlm_exports,
     vrs_export,
 )
 from .responses import (
@@ -409,6 +411,7 @@ class VlmInput(BaseModel):
     width: int = Field(default=640, ge=128, le=1280)
     workers: int = Field(default=8, ge=1, le=16)
     prompt_id: str | None = None  # None: the newest version in prompts/
+    reasoning: Literal["off", "low", "medium"] = "off"
 
 
 @app.get("/api/vlm/config", response_model=VlmConfigOutput)
@@ -451,10 +454,11 @@ def prompt_create(body: PromptInput):
 
 @app.post("/api/assets/{asset_id}/vlm", response_model=JobOutput)
 def start_vlm(asset_id: str, body: VlmInput):
-    if not vlm.api_key():
-        raise ValueError("AIHUBMIX_API_KEY is not set. Add it to .env.local and restart.")
     if body.model not in vlm.models():
-        raise ValueError("Model is not in VLM_MODELS. Add it to .env.local and restart.")
+        raise ValueError(
+            "Model is not in VLM_MODELS or OPENROUTER_MODELS. Add it to .env.local and restart."
+        )
+    vlm.require_key(body.model)
     settings = body.model_dump()
     settings["prompt_id"] = prompts.get(body.prompt_id or prompts.latest())["id"]
     return services.submit_job(asset_id, "vlm", settings)
@@ -463,6 +467,24 @@ def start_vlm(asset_id: str, body: VlmInput):
 @app.get("/api/vlm/runs", response_model=list[VlmRunListItem])
 def vlm_all_runs():
     return vlm.all_runs(services.list_assets())
+
+
+@app.get("/api/vlm/export")
+def vlm_export(format: Literal["csv", "json"], run: list[str] | None = Query(None)):
+    """`run`: repeated "<asset_id>/<run_id>"; omitted exports every saved run."""
+    content, name, media_type = vlm_exports.package(vlm_exports.build(run), format)
+    # Video names may be non-ASCII: send an ASCII fallback plus the exact UTF-8 name.
+    fallback = name.encode("ascii", "replace").decode().replace("?", "_").replace('"', "_")
+    return Response(
+        content,
+        media_type=media_type,
+        headers={
+            "Content-Disposition": (
+                f"attachment; filename=\"{fallback}\"; filename*=UTF-8''{quote(name)}"
+            ),
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @app.get("/api/assets/{asset_id}/vlm", response_model=list[VlmRunSummary])
@@ -484,6 +506,11 @@ def job_status(job_id: str):
         if job is None:
             raise FileNotFoundError("Processing job not found.")
         return dict(job)
+
+
+@app.post("/api/jobs/{job_id}/cancel", response_model=JobOutput)
+def cancel_job(job_id: str):
+    return services.cancel_job(job_id)
 
 
 @app.get("/api/assets/{asset_id}/jobs", response_model=list[JobOutput])

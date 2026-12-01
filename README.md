@@ -58,15 +58,21 @@ Edit `.env.local` without replacing any other keys already in it:
 AIHUBMIX_API_KEY=your_key_here
 VLM_MODELS=qwen3-vl-plus
 VLM_API_URL=https://aihubmix.com/v1/chat/completions
+# Optional: OpenRouter, alongside AIHubMix. These models are added to the dropdown.
+OPENROUTER_API_KEY=your_openrouter_key_here
+OPENROUTER_MODELS=qwen/qwen3.5-9b
+# Optional: your own vLLM server (no key), e.g. through an SSH tunnel.
+SELF_HOSTED_API_URL=http://127.0.0.1:18000/v1/chat/completions
+SELF_HOSTED_MODELS=Qwen/Qwen3.5-9B
 ```
 
-Use model IDs allowed by your key. Never put a real key in `.env.example`; `.env.local` is ignored by Git. Restart the backend after editing. The “API key configured” indicator checks only that a key is present, not that it is valid or has permission to use the selected model.
+A model listed in `SELF_HOSTED_MODELS` is sent to `SELF_HOSTED_API_URL` without a key; its **Reasoning** setting turns Qwen thinking on or off through `chat_template_kwargs`. A model listed only in `OPENROUTER_MODELS` is sent to OpenRouter with `OPENROUTER_API_KEY`; every other model goes to `VLM_API_URL` with `AIHUBMIX_API_KEY`. Use model IDs allowed by your key. Never put a real key in `.env.example`; `.env.local` is ignored by Git. Restart the backend after editing. The “API key configured” indicator checks only that a key is present, not that it is valid or has permission to use the selected model.
 
 Restart the launcher after changing it. In a recording's **VLM Run** tab, choose the garment, step and context, then click **Run VLM**. Each target point is labelled by one request carrying the target frame plus context frames from the 0.1 s frame cache (generated automatically if missing). Results are saved to `workspace/vlm/<asset_id>/<run_id>.json` and shown next to the saved human annotation. Running sends frames to the API and is billed to the key's account.
 
 ### Prompt versions
 
-The VLM prompt lives in the repository as `prompts/v1.json`, `prompts/v2.json`, …; `v1` is the prompt ported from the DM2350 pilot. In **Prompt Library**, open a version and choose **New version from …** to edit its context, phase definitions and guidance, with a live preview of the full prompt. The description of the frames and the JSON answer format are fixed, so every version uses the same labels and output. Saving writes a new file and never changes an existing one; **commit the new file** so teammates get it. VLM Run uses the newest version unless you pick one, and each run records the version, its hash and its wording, so results stay comparable. **VLM Tasks** lists every run with its recording, prompt version, setup and how many targets were answered; click a run to open it in that recording's VLM Run tab. Comparing results with annotations belongs to Evaluation (planned).
+The VLM prompt lives in the repository as `prompts/v1.json`, `prompts/v2.json`, …; `v1` is the prompt ported from the DM2350 pilot. In **Prompt Library**, open a version and choose **New version from …** to edit its context, phase definitions and guidance, with a live preview of the full prompt. The description of the frames and the JSON answer format are fixed, so every version uses the same labels and output. Saving writes a new file and never changes an existing one; **commit the new file** so teammates get it. VLM Run uses the newest version unless you pick one, and each run records the version, its hash and its wording, so results stay comparable. **VLM Tasks** lists every run with its recording, prompt version, setup and how many targets were answered; click a run to open it in that recording's VLM Run tab. To compare runs with annotations, export them as CSV or JSON from **VLM Tasks** (ticked runs, or all shown) or from a run's **Export** in VLM Run. Each run becomes one file named `<video name>_<run id>`; several runs download as one zip. A file has one row per final phase segment (`phase`, `start_ms`, `end_ms`, `[start_ms,end_ms)`) with the run's model, endpoint, reasoning, prompt version and `source_hash`, using the same `video_id`, `source_hash` and phase columns as the annotation export so the two join directly. Comparing results with annotations belongs to Evaluation (planned).
 
 ## 2. Project directories
 

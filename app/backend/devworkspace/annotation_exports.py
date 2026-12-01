@@ -112,12 +112,15 @@ def render(value, format):
                 "end_s": f"{interval['end_ms'] / 1000:.3f}",
                 "phase_name": services.PHASES.get(interval["phase"], {}).get("name", ""),
             }
-            # Prevent spreadsheet formula execution in user-controlled string cells.
-            row = {
-                key: "'" + val
-                if isinstance(val, str) and val.startswith(("=", "+", "-", "@", "\t", "\r", "\n"))
-                else val
-                for key, val in row.items()
-            }
-            writer.writerow(row)
+            writer.writerow(csv_safe(row))
     return stream.getvalue().encode("utf-8-sig")
+
+
+def csv_safe(row):
+    """Prevent spreadsheet formula execution in user-controlled string cells."""
+    return {
+        key: "'" + val
+        if isinstance(val, str) and val.startswith(("=", "+", "-", "@", "\t", "\r", "\n"))
+        else val
+        for key, val in row.items()
+    }

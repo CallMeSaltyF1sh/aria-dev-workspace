@@ -57,6 +57,27 @@ export async function api<T>(
   }
   return response.json()
 }
+/** Save an attachment response under its Content-Disposition name. */
+export async function downloadFile(url: string, fallbackName: string) {
+  const response = await fetch(url)
+  if (!response.ok) {
+    const value = await response.json()
+    throw new Error(value.detail || 'Export failed.')
+  }
+  const blob = await response.blob()
+  const href = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = href
+  const disposition = response.headers.get('Content-Disposition') || ''
+  const utf8Name = disposition.match(/filename\*=UTF-8''([^;]+)/)?.[1]
+  link.download = utf8Name
+    ? decodeURIComponent(utf8Name)
+    : disposition.match(/filename="([^"]+)"/)?.[1] || fallbackName
+  document.body.append(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(href), 10000)
+}
 export const time = (ms: number, precision = 1) =>
   `${Math.floor(ms / 60000)
     .toString()

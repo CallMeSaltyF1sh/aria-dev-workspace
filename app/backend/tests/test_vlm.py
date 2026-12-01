@@ -1,5 +1,7 @@
+import io
 import json
 import time
+import zipfile
 import pytest
 
 from devworkspace import vlm
@@ -167,6 +169,97 @@ def test_models_come_from_env_and_gate_runs(client, video, monkeypatch):
     assert vlm.models() == ["qwen3-vl-plus"]
 
 
+def test_openrouter_models_use_their_own_key_and_url(client, video, monkeypatch):
+    asset = client.post("/api/scan").json()["assets"][0]
+    monkeypatch.setattr(vlm, "api_key", lambda: "aihub")
+    monkeypatch.setattr(vlm, "openrouter_key", lambda: "")
+    monkeypatch.setenv("VLM_MODELS", "qwen3-vl-plus")
+    monkeypatch.setenv("OPENROUTER_MODELS", "qwen/qwen3.5-9b, qwen3-vl-plus")
+    assert vlm.models() == ["qwen3-vl-plus", "qwen/qwen3.5-9b"]
+    assert vlm.endpoint("qwen3-vl-plus") == (vlm.API_URL, "aihub", "AIHUBMIX_API_KEY")
+    response = client.post(
+        f"/api/assets/{asset['id']}/vlm", json={"garment": "shirt", "model": "qwen/qwen3.5-9b"}
+    )
+    assert response.status_code == 400
+    assert "OPENROUTER_API_KEY" in response.json()["detail"]
+
+    monkeypatch.setattr(vlm, "openrouter_key", lambda: "router")
+    seen = {}
+
+    def fake_urlopen(request, timeout):
+        payload = json.loads(request.data)
+        seen["url"] = request.full_url
+        seen["auth"] = request.get_header("Authorization")
+        seen["reasoning"] = payload["reasoning"]
+        seen["max_tokens"] = payload.get("max_tokens")
+        seen["temperature"] = payload.get("temperature")
+        seen["top_p"] = payload.get("top_p")
+        return io.BytesIO(json.dumps({"choices": [{"message": {"content": "{}"}}]}).encode())
+
+    monkeypatch.setattr(vlm.urllib.request, "urlopen", fake_urlopen)
+    assert client.get("/api/vlm/config").json()["openrouter_models"] == ["qwen/qwen3.5-9b"]
+    assert vlm.call("qwen/qwen3.5-9b", []) == "{}"
+    assert seen == {
+        "url": vlm.OPENROUTER_URL,
+        "auth": "Bearer router",
+        "reasoning": {"enabled": False},
+        "max_tokens": None,
+        "temperature": 0,
+        "top_p": None,
+    }
+    assert vlm.call("qwen/qwen3.5-9b", [], reasoning="low") == "{}"
+    assert seen["reasoning"] == {"effort": "low"}
+    assert seen["max_tokens"] == 8192
+    assert seen["temperature"] == 0.6
+    assert seen["top_p"] == 0.95
+    assert vlm.call("qwen/qwen3.5-9b", [], reasoning="medium") == "{}"
+    assert seen["reasoning"] == {"effort": "medium"}
+    assert seen["max_tokens"] == 16384
+    assert seen["temperature"] == 0.6
+    assert seen["top_p"] == 0.95
+
+
+def test_self_hosted_models_need_url_and_switch_thinking(client, video, monkeypatch):
+    asset = client.post("/api/scan").json()["assets"][0]
+    monkeypatch.setenv("SELF_HOSTED_MODELS", "Qwen/Qwen3.5-9B")
+    monkeypatch.delenv("SELF_HOSTED_API_URL", raising=False)
+    response = client.post(
+        f"/api/assets/{asset['id']}/vlm", json={"garment": "shirt", "model": "Qwen/Qwen3.5-9B"}
+    )
+    assert response.status_code == 400
+    assert "SELF_HOSTED_API_URL" in response.json()["detail"]
+
+    monkeypatch.setenv("SELF_HOSTED_API_URL", "http://127.0.0.1:18000/v1/chat/completions")
+    assert "Qwen/Qwen3.5-9B" in vlm.models()
+    assert client.get("/api/vlm/config").json()["self_hosted_models"] == ["Qwen/Qwen3.5-9B"]
+    seen = {}
+
+    def fake_urlopen(request, timeout):
+        payload = json.loads(request.data)
+        seen.update(
+            url=request.full_url,
+            kwargs=payload["chat_template_kwargs"],
+            reasoning=payload.get("reasoning"),
+            max_tokens=payload.get("max_tokens"),
+            temperature=payload["temperature"],
+        )
+        return io.BytesIO(json.dumps({"choices": [{"message": {"content": "{}"}}]}).encode())
+
+    monkeypatch.setattr(vlm.urllib.request, "urlopen", fake_urlopen)
+    assert vlm.call("Qwen/Qwen3.5-9B", []) == "{}"
+    assert seen == {
+        "url": "http://127.0.0.1:18000/v1/chat/completions",
+        "kwargs": {"enable_thinking": False},
+        "reasoning": None,
+        "max_tokens": None,
+        "temperature": 0,
+    }
+    assert vlm.call("Qwen/Qwen3.5-9B", [], reasoning="low") == "{}"
+    assert seen["kwargs"] == {"enable_thinking": True}
+    assert seen["max_tokens"] == 8192
+    assert seen["temperature"] == 0.6
+
+
 def test_concurrent_cache_builds_share_one_result(client, video):
     from concurrent.futures import ThreadPoolExecutor
 
@@ -283,3 +376,152 @@ def test_two_stage_falls_back_to_coarse_on_boundary_failure(client, video, monke
     assert job["result"]["counts"] == {"valid": 1, "invalid_output": 0, "request_failed": 1}
     run = client.get(f"{url}/{job['result']['id']}").json()
     assert run["phases"][0] == {"label": "P0", "start_ms": 0, "end_ms": 600}
+
+
+def test_vlm_progress_records_live_events_usage_and_retries(client, video, monkeypatch):
+    import urllib.error
+
+    asset = client.post("/api/scan").json()["assets"][0]
+    url = f"/api/assets/{asset['id']}/vlm"
+    monkeypatch.setattr(vlm, "api_key", lambda: "test")
+    monkeypatch.setattr(vlm, "_sleep", lambda *_: None)
+
+    calls = {"n": 0}
+
+    def fake_urlopen(request, timeout):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise urllib.error.URLError("temporary hiccup")
+        body = {
+            "choices": [
+                {
+                    "message": {
+                        "content": json.dumps(
+                            {
+                                "segments": [
+                                    {"label": "P0", "start_s": 0.0, "end_s": 1.4, "reason": "idle"}
+                                ]
+                            }
+                        ),
+                        "reasoning": "checked frames carefully",
+                    }
+                }
+            ],
+            "usage": {
+                "prompt_tokens": 500,
+                "completion_tokens": 25,
+                "completion_tokens_details": {"reasoning_tokens": 12},
+            },
+        }
+        return io.BytesIO(json.dumps(body).encode())
+
+    monkeypatch.setattr(vlm.urllib.request, "urlopen", fake_urlopen)
+    job = wait(client, client.post(url, json={"mode": "two_stage", "garment": "shirt"}).json())
+    assert job["status"] == "completed", job
+    events = job["progress"]["events"]
+    assert [e["kind"] for e in events] == ["start", "retry", "valid"]
+    assert "temporary hiccup" in events[1]["error"]
+    assert events[2]["usage"]["reasoning_tokens"] == 12
+    assert events[2]["reasoning"] == "checked frames carefully"
+    assert '"segments"' in events[2]["raw"]
+
+
+def test_vlm_marks_length_truncated_output_in_live_events(client, video, monkeypatch):
+    asset = client.post("/api/scan").json()["assets"][0]
+    url = f"/api/assets/{asset['id']}/vlm"
+    monkeypatch.setattr(vlm, "api_key", lambda: "test")
+
+    def fake_urlopen(request, timeout):
+        body = {
+            "choices": [
+                {
+                    "finish_reason": "length",
+                    "message": {"content": None, "reasoning": "still thinking..."},
+                }
+            ]
+        }
+        return io.BytesIO(json.dumps(body).encode())
+
+    monkeypatch.setattr(vlm.urllib.request, "urlopen", fake_urlopen)
+    job = wait(client, client.post(url, json={"mode": "two_stage", "garment": "shirt"}).json())
+    assert job["status"] == "failed"
+    invalid = [e for e in job["progress"]["events"] if e["kind"] == "invalid_output"]
+    assert invalid and invalid[0]["finish_reason"] == "length"
+    assert "Output truncated (finish_reason=length)" in invalid[0]["error"]
+
+
+def test_vlm_job_can_be_cancelled_mid_run(client, video, monkeypatch):
+    import threading
+
+    asset = client.post("/api/scan").json()["assets"][0]
+    url = f"/api/assets/{asset['id']}/vlm"
+    monkeypatch.setattr(vlm, "api_key", lambda: "test")
+
+    entered = threading.Event()
+    release = threading.Event()
+    calls = []
+
+    def slow_call(model, content):
+        calls.append(1)
+        entered.set()
+        release.wait(timeout=5)
+        return json.dumps({"label": "P0", "reason": "r"})
+
+    monkeypatch.setattr(vlm, "call", slow_call)
+    job = client.post(
+        url, json={"mode": "slide", "garment": "shirt", "step_ms": 500, "workers": 1}
+    ).json()
+    assert entered.wait(timeout=5)
+    cancelled = client.post(f"/api/jobs/{job['id']}/cancel")
+    assert cancelled.status_code == 200
+    assert cancelled.json()["status"] == "cancelled"
+    release.set()
+    time.sleep(0.2)
+    final = client.get(f"/api/jobs/{job['id']}").json()
+    assert final["status"] == "cancelled"
+    assert len(calls) == 1  # Remaining targets were not dispatched after cancel.
+    assert client.get(url).json() == []
+
+
+def test_vlm_export_phases_for_annotation_comparison(client, video, monkeypatch):
+    asset = client.post("/api/scan").json()["assets"][0]
+    assert client.get("/api/vlm/export?format=csv").status_code == 400  # No runs yet.
+
+    def fake(model, content):
+        target = next(i["text"] for i in content if i.get("text", "").endswith("[TARGET]"))
+        return json.dumps({"label": "P1" if target.startswith("t=1.20s") else "P0", "reason": "r"})
+
+    monkeypatch.setattr(vlm, "api_key", lambda: "test")
+    monkeypatch.setattr(vlm, "call", fake)
+    body = {"garment": "shirt", "step_ms": 500, "context_ms": 1000, "workers": 1}
+    job = wait(client, client.post(f"/api/assets/{asset['id']}/vlm", json=body).json())
+    run_id = job["result"]["id"]
+    ref = f"{asset['id']}/{run_id}"
+
+    response = client.get("/api/vlm/export", params={"format": "json", "run": ref})
+    assert response.status_code == 200
+    assert f'filename="sample_{run_id}.json"' in response.headers["content-disposition"]
+    value = response.json()
+    assert value["kind"] == "vlm_run_export" and value["counts"]["run_count"] == 1
+    record = value["records"][0]
+    assert record["video_id"] == asset["path"] and record["source_hash"] == asset["hash"]
+    assert record["model"] == "qwen3-vl-plus" and record["prompt_id"] == "v1"
+    assert [p["phase"] for p in record["phases"]] == ["P0", "P1"]
+    assert "windows" not in record
+
+    rows = client.get("/api/vlm/export?format=csv").content.decode("utf-8-sig").splitlines()
+    assert rows[0].startswith("export_schema_version,video_id,asset_id,source_hash,run_id")
+    assert len(rows) == 3 and rows[2].endswith(",P1,Acquire garment")
+
+    second = wait(client, client.post(f"/api/assets/{asset['id']}/vlm", json=body).json())
+    response = client.get("/api/vlm/export?format=csv")
+    assert response.headers["content-type"] == "application/zip"
+    assert "vlm_2-runs_csv_" in response.headers["content-disposition"]
+    archive = zipfile.ZipFile(io.BytesIO(response.content))
+    assert sorted(archive.namelist()) == sorted(
+        f"sample_{r}.csv" for r in (run_id, second["result"]["id"])
+    )
+    assert archive.read(f"sample_{run_id}.csv").decode("utf-8-sig").count("\n") == 3
+
+    missing = client.get("/api/vlm/export", params={"format": "csv", "run": f"{asset['id']}/x"})
+    assert missing.status_code == 404

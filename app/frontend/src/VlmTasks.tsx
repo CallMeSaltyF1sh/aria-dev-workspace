@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api, type VlmRunListItem } from './api'
+import { VlmExport } from './VlmExport'
 
 const setup = (run: VlmRunListItem) =>
   run.mode === 'two_stage'
@@ -15,6 +16,7 @@ const answers = ({ counts }: VlmRunListItem) => {
   ].filter(Boolean)
   return `${counts.valid}/${total} answered${problems.length ? ' · ' + problems.join(' · ') : ''}`
 }
+const runRef = (run: VlmRunListItem) => `${run.asset_id}/${run.id}`
 const runLink = (run: VlmRunListItem) =>
   `/data/${run.asset_id}?tab=tasks&run=${encodeURIComponent(run.id)}`
 
@@ -26,12 +28,19 @@ export function TasksPage() {
     staleTime: 0,
   })
   const [prompt, setPrompt] = useState('')
+  const [selected, setSelected] = useState<Set<string>>(new Set())
   if (runs.isPending) return <p>Loading runs…</p>
   if (runs.isError) return <p className="error">{runs.error.message}</p>
   const prompts = [...new Set(runs.data.map((r) => r.prompt_id))].sort(
     (a, b) => Number(b.slice(1)) - Number(a.slice(1)),
   )
   const shown = runs.data.filter((r) => !prompt || r.prompt_id === prompt)
+  const chosen = shown.filter((r) => selected.has(runRef(r)))
+  const toggle = (refs: string[], on: boolean) => {
+    const next = new Set(selected)
+    refs.forEach((ref) => (on ? next.add(ref) : next.delete(ref)))
+    setSelected(next)
+  }
   return (
     <>
       <h1>VLM Tasks</h1>
@@ -50,23 +59,50 @@ export function TasksPage() {
         <section className="card">
           <div className="cardHead">
             <h2>Runs</h2>
-            <label className="check" style={{ marginBottom: 0 }}>
-              Prompt
-              <select
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-              >
-                <option value="">All versions</option>
-                {prompts.map((id) => (
-                  <option key={id}>{id}</option>
-                ))}
-              </select>
-            </label>
+            <div className="actions">
+              <label className="check" style={{ marginBottom: 0 }}>
+                Prompt
+                <select
+                  value={prompt}
+                  onChange={(e) => setPrompt(e.target.value)}
+                >
+                  <option value="">All versions</option>
+                  {prompts.map((id) => (
+                    <option key={id}>{id}</option>
+                  ))}
+                </select>
+              </label>
+              <VlmExport
+                runs={
+                  chosen.length
+                    ? chosen.map(runRef)
+                    : prompt
+                      ? shown.map(runRef)
+                      : undefined
+                }
+                scope={
+                  chosen.length
+                    ? `${chosen.length} selected`
+                    : `${prompt ? '' : 'all '}${shown.length} ${shown.length === 1 ? 'run' : 'runs'}`
+                }
+                emphasized={chosen.length > 0}
+              />
+            </div>
           </div>
           <div className="tableScroll">
             <table>
               <thead>
                 <tr>
+                  <th>
+                    <input
+                      type="checkbox"
+                      aria-label="Select all shown runs"
+                      checked={!!shown.length && chosen.length === shown.length}
+                      onChange={(e) =>
+                        toggle(shown.map(runRef), e.target.checked)
+                      }
+                    />
+                  </th>
                   <th>Run</th>
                   <th>Recording</th>
                   <th>Prompt</th>
@@ -82,6 +118,16 @@ export function TasksPage() {
                     style={{ cursor: 'pointer' }}
                     onClick={() => navigate(runLink(run))}
                   >
+                    <td onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        aria-label="Select run for export"
+                        checked={selected.has(runRef(run))}
+                        onChange={(e) =>
+                          toggle([runRef(run)], e.target.checked)
+                        }
+                      />
+                    </td>
                     <td className="small">
                       <Link to={runLink(run)}>
                         {new Date(run.created_at).toLocaleString()}

@@ -90,7 +90,7 @@ class JobOutput(BaseModel):
     asset_id: str
     kind: str
     key: str
-    status: Literal["queued", "running", "completed", "failed", "interrupted"]
+    status: Literal["queued", "running", "completed", "failed", "interrupted", "cancelled"]
     created_at: str | None = None
     result: dict[str, Any] | None = None
     error: str | None = None
@@ -176,6 +176,8 @@ class VlmConfigOutput(BaseModel):
     configured: bool
     api_url: str
     models: list[str]
+    openrouter_models: list[str] = Field(default_factory=list)
+    self_hosted_models: list[str] = Field(default_factory=list)
 
 
 class PromptSummary(BaseModel):

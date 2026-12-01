@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { IconDownload } from '@tabler/icons-react'
-import { api, type ExportItem, type ExportSummary } from './api'
+import { api, downloadFile, type ExportItem, type ExportSummary } from './api'
 import { Modal } from './components'
 
 export function AnnotationExport({
@@ -39,27 +39,12 @@ export function AnnotationExport({
     setBusy(true)
     setError('')
     try {
-      const response = await fetch(
+      await downloadFile(
         '/api/annotations/export?format=' +
           format +
           ids.map((id) => '&asset_id=' + encodeURIComponent(id)).join(''),
+        'annotations.' + format,
       )
-      if (!response.ok) {
-        const value = await response.json()
-        throw new Error(value.detail || 'Export failed.')
-      }
-      const blob = await response.blob()
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download =
-        response.headers
-          .get('Content-Disposition')
-          ?.match(/filename="([^"]+)"/)?.[1] || 'annotations.' + format
-      document.body.append(link)
-      link.click()
-      link.remove()
-      window.setTimeout(() => URL.revokeObjectURL(url), 10000)
     } catch (error) {
       setError((error as Error).message)
     } finally {
