@@ -1,0 +1,87 @@
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.fields label {
+  min-width: 0;
+}
+.selectionHeader {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.selectionHeader input {
+  max-width: 220px;
+}
+.assets {
+  max-height: 240px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.asset {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.asset:last-child {
+  border-bottom: 0;
+}
+.asset label {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.asset select {
+  width: 95px;
+  flex-shrink: 0;
+  font-size: 12px;
+}
+.progress {
+  width: 100%;
+  height: 6px;
+  border-radius: 4px;
+  background: #eaeaea;
+  overflow: hidden;
+}
+.progress > div {
+  height: 100%;
+  background: #171717;
+  transition: width 0.2s;
+}
+.progressCell {
+  min-width: 130px;
+}
+.progressCell .progress {
+  margin-top: 6px;
+}
+.errorCell {
+  max-width: 320px;
+  overflow-wrap: anywhere;
+}
+.back {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+}
+.assetBatch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+@media (max-width: 600px) {
+  .fields {
+    grid-template-columns: 1fr;
+  }
+}

@@ -24,6 +24,7 @@ import {
 } from './api'
 import styles from './Detail.module.css'
 import pickerStyles from './ModelPicker.module.css'
+import { AssetBatches } from './VlmBatch'
 import { ModelPicker, providerName } from './ModelPicker'
 
 export function VlmPanel({
@@ -36,7 +37,7 @@ export function VlmPanel({
   phases: Library['phases']
 }) {
   const client = useQueryClient()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const config = useQuery({
     queryKey: ['vlm-config'],
     queryFn: () => api<VlmConfig>('/vlm/config'),
@@ -57,16 +58,17 @@ export function VlmPanel({
   })
   const [jobId, setJobId] = useState<string | null>(null)
   // ?run=<id> opens that run, e.g. when coming from VLM Tasks.
-  const [selected, setSelected] = useState<string | null>(params.get('run'))
   const [showSetup, setShowSetup] = useState<boolean | null>(null)
   const [error, setError] = useState('')
   const runs = useQuery({
     queryKey: ['vlm-runs', asset.id],
     queryFn: () => api<VlmRunSummary[]>('/assets/' + asset.id + '/vlm'),
+    refetchInterval: 3000,
   })
   const history = useQuery({
     queryKey: ['jobs', asset.id],
     queryFn: () => api<Job[]>('/assets/' + asset.id + '/jobs'),
+    refetchInterval: 3000,
   })
   const latest = jobId || history.data?.find((j) => j.kind === 'vlm')?.id
   const job = useQuery({
@@ -87,16 +89,31 @@ export function VlmPanel({
     ) {
       void client.invalidateQueries({ queryKey: ['vlm-runs', asset.id] })
       void client.invalidateQueries({ queryKey: ['vlm-all-runs'] })
-      setSelected(String(job.data.result?.id))
+      setParams(
+        (current) => {
+          current.set('run', String(job.data?.result?.id))
+          return current
+        },
+        { replace: true },
+      )
+      setJobId(null)
     }
-  }, [jobId, job.data?.status, job.data?.result?.id, client, asset.id])
+  }, [
+    jobId,
+    job.data?.status,
+    job.data?.result?.id,
+    client,
+    asset.id,
+    setParams,
+  ])
   const running = ['queued', 'running'].includes(job.data?.status || '')
   const hasRuns = !!runs.data?.length
   const setupOpen = running || (showSetup ?? !hasRuns)
   // A ?run= left over from another recording falls back to the newest run here.
   const runId =
-    (selected && runs.data?.some((r) => r.id === selected) ? selected : null) ||
-    runs.data?.[0]?.id
+    (runs.data?.some((r) => r.id === params.get('run'))
+      ? params.get('run')
+      : null) || runs.data?.[0]?.id
   const progress = job.data?.progress
   // Until a model is picked, use the first one listed in VLM_MODELS.
   const model = settings.model || config.data?.model_options[0]?.id || ''
@@ -302,6 +319,7 @@ export function VlmPanel({
           </div>
         )}
       </section>
+      <AssetBatches assetId={asset.id} />
       {runs.data && !runs.data.length ? (
         <div className="card empty">No VLM runs for this recording yet.</div>
       ) : (
@@ -312,7 +330,15 @@ export function VlmPanel({
               <select
                 aria-label="VLM run"
                 value={runId}
-                onChange={(e) => setSelected(e.target.value)}
+                onChange={(e) => {
+                  setParams(
+                    (current) => {
+                      current.set('run', e.target.value)
+                      return current
+                    },
+                    { replace: true },
+                  )
+                }}
               >
                 {runs.data.map((r) => (
                   <option key={r.id} value={r.id}>

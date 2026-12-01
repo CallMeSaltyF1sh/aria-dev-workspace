@@ -415,6 +415,41 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/vlm/batches': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Batch List */
+    get: operations['batch_list_api_vlm_batches_get']
+    put?: never
+    /** Batch Create */
+    post: operations['batch_create_api_vlm_batches_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/vlm/batches/{batch_id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Batch Get */
+    get: operations['batch_get_api_vlm_batches__batch_id__get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/vlm/config': {
     parameters: {
       query?: never
@@ -708,6 +743,52 @@ export interface components {
        * @default not_started
        */
       annotation: string
+    }
+    /** BatchAssetInput */
+    BatchAssetInput: {
+      /** Asset Id */
+      asset_id: string
+      /**
+       * Garment
+       * @enum {string}
+       */
+      garment: 'shirt' | 'jacket'
+    }
+    /** BatchChildOutput */
+    BatchChildOutput: {
+      /** Asset Id */
+      asset_id: string
+      /** Video Id */
+      video_id: string
+      /** Garment */
+      garment: string
+      /** Job Id */
+      job_id: string | null
+      /** Status */
+      status: string
+      /** Error */
+      error: string | null
+      /** Progress */
+      progress: {
+        [key: string]: unknown
+      } | null
+      /** Run Id */
+      run_id: string | null
+      /** Counts */
+      counts: {
+        [key: string]: number
+      } | null
+    }
+    /** BatchInput */
+    BatchInput: {
+      /**
+       * Name
+       * @default
+       */
+      name: string
+      /** Assets */
+      assets: components['schemas']['BatchAssetInput'][]
+      settings: components['schemas']['VlmInput']
     }
     /** Body_annotation_import_api_annotations_import_post */
     Body_annotation_import_api_annotations_import_post: {
@@ -1129,6 +1210,31 @@ export interface components {
       raw?: string | null
       /** Error */
       error?: string | null
+    }
+    /** VlmBatchOutput */
+    VlmBatchOutput: {
+      /** Id */
+      id: string
+      /** Name */
+      name: string
+      /** Created At */
+      created_at: string
+      /** Settings */
+      settings: {
+        [key: string]: unknown
+      }
+      /** Provider */
+      provider: string
+      /** Model */
+      model: string
+      /** Children */
+      children: components['schemas']['BatchChildOutput'][]
+      /** Status */
+      status: string
+      /** Completed */
+      completed: number
+      /** Total */
+      total: number
     }
     /** VlmConfigOutput */
     VlmConfigOutput: {
@@ -2243,6 +2349,101 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['JobOutput']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  batch_list_api_vlm_batches_get: {
+    parameters: {
+      query?: {
+        asset_id?: string | null
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['VlmBatchOutput'][]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  batch_create_api_vlm_batches_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['BatchInput']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['VlmBatchOutput']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  batch_get_api_vlm_batches__batch_id__get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        batch_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['VlmBatchOutput']
         }
       }
       /** @description Validation Error */

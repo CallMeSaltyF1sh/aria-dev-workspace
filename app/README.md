@@ -1,6 +1,6 @@
 # Dev Workspace — local Data Library
 
-The first working module manages local MP4 recordings (Aria VRS files are converted to MP4 first), timeline annotations and manually generated full-video frame sets. Prompt Library, VLM Tasks and Evaluation currently show placeholders; no model requests are sent.
+The first working module manages local MP4 recordings (Aria VRS files are converted to MP4 first), timeline annotations and manually generated full-video frame sets. Prompt Library manages versioned prompts. VLM Tasks lists runs and supports multi-recording batch tasks; Evaluation is planned. Starting a VLM task sends frames to its selected API channel.
 
 For a new machine, follow the [root README](../README.md) first. It covers installation, project directories, where recordings belong, generated data locations, backups and annotation sharing. The startup commands below assume the local dependencies have already been installed.
 
@@ -134,3 +134,9 @@ With the backend running, regenerate shared request/response types using `npm ru
 - `set_id` depends on source hash, RGB stream, time basis, mode, interval, width and extractor version. Partial sets stay in a `.pending` directory and are published atomically only after validation. Incomplete cached sets are rebuilt. Progress is persisted in SQLite via migration 003.
 - Legacy target-centered caches remain on disk and remain readable through the API, but the new Frames & QC screen lists full-video sets only. Their old sample-group meaning is not reinterpreted.
 - Preparing every 0.1-second frame is distinct from running the VLM at every 0.1 seconds. Quick test will select one full-video set and a test target/context; Tests can select multiple sets with a shared prediction sampling rule. Those model controls belong to their later modules.
+
+## Batch VLM tasks
+
+`POST /api/vlm/batches` validates all selected MP4 assets and the selected API key before submission. It fixes the prompt version and saves the task manifest under `workspace/vlm_batches/`. Each child uses `services.submit_job` and the existing two-worker queue; the batch ID is retained in the saved run settings. `GET /api/vlm/batches`, `GET /api/vlm/batches/{id}` and the optional `asset_id` list filter expose aggregate and child progress. Results stay in the standard VLM history. Failed submissions and inference errors are retained per child, and do not stop siblings. Existing startup recovery marks unfinished jobs interrupted, without automatically resending requests.
+
+The UI uses `/tasks/{batch_id}` for details, keeps polling while work is active, and shows batch links in each recording's VLM Run tab. Development tests use synthetic MP4s and mocked inference; no real API requests are made.

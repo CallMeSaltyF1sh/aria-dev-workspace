@@ -22,6 +22,7 @@ from . import (
     prompts,
     vlm,
     vrs_export,
+    vlm_batches,
 )
 from .responses import (
     AssetOutput,
@@ -43,6 +44,7 @@ from .responses import (
     AnnotationImportPreview,
     AnnotationImportResult,
     VrsFileOutput,
+    VlmBatchOutput,
 )
 from .storage import DATA, LOCK, ROOT, WORK, asset_row, assets, digest, engine, jobs, source_path
 
@@ -409,6 +411,36 @@ class VlmInput(BaseModel):
     width: int = Field(default=640, ge=128, le=1280)
     workers: int = Field(default=8, ge=1, le=16)
     prompt_id: str | None = None  # None: the newest version in prompts/
+
+
+class BatchAssetInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    asset_id: str
+    garment: Literal["shirt", "jacket"]
+
+
+class BatchInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(default="", max_length=120)
+    assets: list[BatchAssetInput] = Field(min_length=1, max_length=100)
+    settings: VlmInput
+
+
+@app.post("/api/vlm/batches", response_model=VlmBatchOutput)
+def batch_create(body: BatchInput):
+    return vlm_batches.create(
+        body.name, [item.model_dump() for item in body.assets], body.settings.model_dump()
+    )
+
+
+@app.get("/api/vlm/batches", response_model=list[VlmBatchOutput])
+def batch_list(asset_id: str | None = None):
+    return vlm_batches.listing(asset_id)
+
+
+@app.get("/api/vlm/batches/{batch_id}", response_model=VlmBatchOutput)
+def batch_get(batch_id: str):
+    return vlm_batches.get(batch_id)
 
 
 @app.get("/api/vlm/config", response_model=VlmConfigOutput)

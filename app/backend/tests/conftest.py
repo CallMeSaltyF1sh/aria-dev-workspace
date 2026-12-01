@@ -30,7 +30,7 @@ def client():
                 shutil.rmtree(path)
             else:
                 path.unlink()
-        for name in ("annotations", "frames", "exports"):
+        for name in ("annotations", "frames", "exports", "vlm_batches"):
             shutil.rmtree(WORK / name, ignore_errors=True)
         shutil.rmtree(PROMPTS, ignore_errors=True)
         shutil.copytree(REPO_PROMPTS, PROMPTS)

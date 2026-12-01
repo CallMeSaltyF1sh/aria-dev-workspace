@@ -13,6 +13,7 @@ import { api, type Library, type VrsFile } from './api'
 import { LibraryPage } from './Library'
 import { DetailPage } from './Detail'
 import { PromptPage } from './PromptLibrary'
+import { BatchDetail } from './VlmBatch'
 import { TasksPage } from './VlmTasks'
 import { VrsPage } from './VrsConvert'
 import styles from './App.module.css'
@@ -117,6 +118,8 @@ export function App() {
             <VrsPage />
           ) : location.pathname.startsWith('/prompts') ? (
             <PromptPage />
+          ) : location.pathname.startsWith('/tasks/') ? (
+            <BatchDetail id={location.pathname.split('/')[2]} />
           ) : location.pathname.startsWith('/tasks') ? (
             <TasksPage />
           ) : (
