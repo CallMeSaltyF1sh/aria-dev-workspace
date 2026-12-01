@@ -2,7 +2,10 @@
 
 A local workspace for reviewing Project Aria recordings, annotating dressing phases and preparing timestamped frames for VLM experiments.
 
-**Available now:** Data Library, MP4 playback, timeline annotation, full-video frame extraction, CSV/JSON annotation export and import, **VRS → MP4** conversion (choice of resolution, optional audio, and eye-gaze and hand-tracking overlays drawn onto the video), and a single-recording **VLM Run** (two-stage or sliding-window phase labels through AIHubMix or Vercel AI Gateway) with versioned prompts in **Prompt Library**; **VLM Tasks** lists every run across recordings and opens each one in its recording. Batch VLM tasks run multiple recordings with shared settings; Evaluation is planned. No GPU is required; VLM inference needs an API key.
+> [!IMPORTANT]
+> **All MP4 recordings sent to third-party APIs (AIHubMix, OpenRouter or any other provider) come from the pilot study.** To protect participants' privacy and comply with data privacy requirements, inference on the formal recordings will run on GPUs in the KTH compute cluster, and the data will stay entirely local.
+
+**Available now:** Data Library, MP4 playback, timeline annotation, full-video frame extraction, CSV/JSON annotation export and import, **VRS → MP4** conversion (choice of resolution, optional audio, and eye-gaze and hand-tracking overlays drawn onto the video), and a single-recording **VLM Run** (two-stage or sliding-window phase labels through AIHubMix, Vercel AI Gateway, OpenRouter or a self-hosted vLLM server) with versioned prompts in **Prompt Library**; **VLM Tasks** lists every run across recordings and opens each one in its recording. Batch VLM tasks run multiple recordings with shared settings; Evaluation is planned. No local GPU is required: VLM inference uses a provider API key or a self-hosted vLLM server.
 
 Each teammate runs their own local instance. Research recordings, frames, annotations, databases and credentials are not included in the repository.
 
@@ -45,9 +48,6 @@ If Node 24 is installed without fnm, use `npm ci --prefix app/frontend` instead.
 An empty Data Library on first launch is expected: add recordings as described below. `data/` and `workspace/` are created automatically by the backend.
 
 ### Optional: VLM API key
-
-> [!IMPORTANT]
-> **All MP4 recordings sent to third-party APIs (AIHubMix, OpenRouter or any other provider) come from the pilot study.** To protect participants' privacy and comply with data privacy requirements, inference on the formal recordings will run on GPUs in the KTH compute cluster, and the data will stay entirely local.
 
 VLM Run supports AIHubMix, Vercel AI Gateway, OpenRouter and a self-hosted vLLM server. It reads `AIHUBMIX_API_KEY`, `AI_GATEWAY_API_KEY`, `OPENROUTER_API_KEY`, `SELF_HOSTED_API_URL` and the model lists `VLM_MODELS` (AIHubMix; the first listed model is the default), `OPENROUTER_MODELS` and `SELF_HOSTED_MODELS` from `.env.local` in the repository root (ignored by Git) when the backend starts:
 
