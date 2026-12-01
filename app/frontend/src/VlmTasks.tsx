@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api, type VlmRunListItem } from './api'
+import { BatchList } from './VlmBatch'
+import { providerName } from './ModelPicker'
 import { VlmExport } from './VlmExport'
 
 const setup = (run: VlmRunListItem) =>
@@ -26,6 +28,7 @@ export function TasksPage() {
     queryKey: ['vlm-all-runs'],
     queryFn: () => api<VlmRunListItem[]>('/vlm/runs'),
     staleTime: 0,
+    refetchInterval: 3000,
   })
   const [prompt, setPrompt] = useState('')
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -43,17 +46,11 @@ export function TasksPage() {
   }
   return (
     <>
-      <h1>VLM Tasks</h1>
-      <p className="small muted">
-        Every VLM run across recordings. Click a run to open it in its
-        recording&apos;s VLM Run tab. Start a run from that tab; running several
-        recordings at once is planned. Comparing results with annotations
-        belongs to Evaluation.
-      </p>
+      <BatchList />
       {!runs.data.length ? (
         <div className="card empty">
-          No VLM runs yet. Open a recording in Data Library and use its VLM Run
-          tab.
+          No VLM runs yet. Create a batch task or run a recording from Data
+          Library.
         </div>
       ) : (
         <section className="card">
@@ -132,6 +129,17 @@ export function TasksPage() {
                       <Link to={runLink(run)}>
                         {new Date(run.created_at).toLocaleString()}
                       </Link>
+                      {typeof run.settings.batch_id === 'string' && (
+                        <div>
+                          <Link
+                            className="small muted"
+                            to={`/tasks/${run.settings.batch_id}`}
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            Batch task
+                          </Link>
+                        </div>
+                      )}
                     </td>
                     <td className="mono small">{run.video_id}</td>
                     <td className="mono">{run.prompt_id}</td>
@@ -140,7 +148,9 @@ export function TasksPage() {
                         {(run.status || 'completed').replaceAll('_', ' ')}
                       </span>
                     </td>
-                    <td className="small">{setup(run)}</td>
+                    <td className="small">
+                      {providerName(run.provider)} · {setup(run)}
+                    </td>
                     <td className="small">{answers(run)}</td>
                   </tr>
                 ))}

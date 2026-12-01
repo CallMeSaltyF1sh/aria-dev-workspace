@@ -1,0 +1,127 @@
+"""Persistent batch manifests referencing the existing, bounded processing queue."""
+
+import uuid
+
+from sqlalchemy import select
+
+from . import prompts, services, vlm
+from .storage import LOCK, WORK, asset_row, atomic_json, engine, jobs, read_json
+
+FOLDER = WORK / "vlm_batches"
+TERMINAL = {"completed", "partially_completed", "failed", "interrupted", "cancelled"}
+
+
+def path(batch_id):
+    try:
+        if str(uuid.UUID(batch_id)) != batch_id:
+            raise ValueError
+    except ValueError:
+        raise FileNotFoundError("Batch task not found.") from None
+    return FOLDER / f"{batch_id}.json"
+
+
+def create(name, items, settings):
+    route = vlm.require_route(settings["model"])
+    if len({item["asset_id"] for item in items}) != len(items):
+        raise ValueError("Select each recording only once.")
+    settings = {
+        **settings,
+        "prompt_id": prompts.get(settings["prompt_id"] or prompts.latest())["id"],
+    }
+    with LOCK:
+        children = []
+        for item in items:
+            asset = asset_row(item["asset_id"])
+            services.require_current_source(asset)
+            if not asset["path"].lower().endswith(".mp4") or asset["info"]["status"] == "error":
+                raise ValueError(f"{asset['path']}: prepare a playable MP4 first.")
+            children.append(
+                {
+                    "asset_id": asset["id"],
+                    "video_id": asset["path"],
+                    "garment": item["garment"],
+                    "job_id": None,
+                    "error": None,
+                }
+            )
+        batch_id = str(uuid.uuid4())
+        value = {
+            "id": batch_id,
+            "name": name.strip() or "Batch VLM run",
+            "created_at": services.now(),
+            "settings": settings,
+            "provider": route["provider"],
+            "model": route["model"],
+            "children": children,
+        }
+        atomic_json(path(batch_id), value)
+        for child in children:
+            try:
+                job = services.submit_job(
+                    child["asset_id"],
+                    "vlm",
+                    {
+                        **settings,
+                        "garment": child["garment"],
+                        "batch_id": batch_id,
+                    },
+                )
+                child["job_id"] = job["id"]
+            except Exception as error:
+                child["error"] = str(error)
+            atomic_json(path(batch_id), value)
+    return get(batch_id)
+
+
+def get(batch_id):
+    with LOCK:
+        filename = path(batch_id)
+        if not filename.exists():
+            raise FileNotFoundError("Batch task not found.")
+        value = read_json(filename)
+    with engine.connect() as connection:
+        job_ids = [child["job_id"] for child in value["children"] if child["job_id"]]
+        records = {
+            row["id"]: dict(row)
+            for row in connection.execute(select(jobs).where(jobs.c.id.in_(job_ids))).mappings()
+        }
+    for child in value["children"]:
+        job = records.get(child["job_id"])
+        result = (job or {}).get("result") or {}
+        child.update(
+            {
+                "status": result.get("status")
+                or (job or {}).get("status")
+                or ("failed" if child["error"] else "interrupted"),
+                "error": (job or {}).get("error") or result.get("error") or child["error"],
+                "progress": (job or {}).get("progress"),
+                "run_id": result.get("id"),
+                "counts": result.get("counts"),
+            }
+        )
+        if not job and not child["error"]:
+            child["error"] = "Processing job unavailable. Create a new batch to retry."
+    states = [child["status"] for child in value["children"]]
+    completed = sum(state in TERMINAL for state in states)
+    if "running" in states:
+        status = "running"
+    elif "queued" in states:
+        status = "running" if completed else "queued"
+    elif all(state == "completed" for state in states):
+        status = "completed"
+    elif "interrupted" in states:
+        status = "interrupted"
+    elif all(state == "failed" for state in states):
+        status = "failed"
+    else:
+        status = "partially_completed"
+    return {**value, "status": status, "completed": completed, "total": len(states)}
+
+
+def listing(asset_id=None):
+    values = [get(file.stem) for file in FOLDER.glob("*.json")]
+    if asset_id:
+        values = [
+            value for value in values if any(c["asset_id"] == asset_id for c in value["children"])
+        ]
+    return sorted(values, key=lambda value: value["created_at"], reverse=True)

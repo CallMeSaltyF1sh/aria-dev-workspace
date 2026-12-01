@@ -2,7 +2,7 @@
 
 A local workspace for reviewing Project Aria recordings, annotating dressing phases and preparing timestamped frames for VLM experiments.
 
-**Available now:** Data Library, MP4 playback, timeline annotation, full-video frame extraction, CSV/JSON annotation export and import, **VRS → MP4** conversion (choice of resolution, optional audio, and eye-gaze and hand-tracking overlays drawn onto the video), and a single-recording **VLM Run** (sliding-window phase labels through the AIHubMix API) with versioned prompts in **Prompt Library**; **VLM Tasks** lists every run across recordings and opens each one in its recording. Running several recordings at once and Evaluation are placeholders for later development. No GPU is required; only VLM Run needs an API key.
+**Available now:** Data Library, MP4 playback, timeline annotation, full-video frame extraction, CSV/JSON annotation export and import, **VRS → MP4** conversion (choice of resolution, optional audio, and eye-gaze and hand-tracking overlays drawn onto the video), and a single-recording **VLM Run** (two-stage or sliding-window phase labels through AIHubMix or Vercel AI Gateway) with versioned prompts in **Prompt Library**; **VLM Tasks** lists every run across recordings and opens each one in its recording. Batch VLM tasks run multiple recordings with shared settings; Evaluation is planned. No GPU is required; VLM inference needs an API key.
 
 Each teammate runs their own local instance. Research recordings, frames, annotations, databases and credentials are not included in the repository.
 
@@ -46,7 +46,7 @@ An empty Data Library on first launch is expected: add recordings as described b
 
 ### Optional: VLM API key
 
-VLM Run reads `AIHUBMIX_API_KEY` and `VLM_MODELS` (the models offered in its dropdown; the first is the default) from `.env.local` in the repository root (ignored by Git) when the backend starts:
+VLM Run supports AIHubMix and Vercel AI Gateway. It reads `AIHUBMIX_API_KEY`, `AI_GATEWAY_API_KEY` and `VLM_MODELS` (AIHubMix models offered in the dropdown; the first is the default) from `.env.local` in the repository root (ignored by Git) when the backend starts:
 
 ```sh
 test -e .env.local || cp .env.example .env.local
@@ -55,7 +55,8 @@ test -e .env.local || cp .env.example .env.local
 Edit `.env.local` without replacing any other keys already in it:
 
 ```dotenv
-AIHUBMIX_API_KEY=your_key_here
+AIHUBMIX_API_KEY=your_aihubmix_key_here
+AI_GATEWAY_API_KEY=your_vercel_gateway_key_here
 VLM_MODELS=qwen3-vl-plus
 VLM_API_URL=https://aihubmix.com/v1/chat/completions
 # Optional: OpenRouter, alongside AIHubMix. These models are added to the dropdown.
@@ -66,13 +67,23 @@ SELF_HOSTED_API_URL=http://127.0.0.1:18000/v1/chat/completions
 SELF_HOSTED_MODELS=Qwen/Qwen3.5-9B
 ```
 
-A model listed in `SELF_HOSTED_MODELS` is sent to `SELF_HOSTED_API_URL` without a key; its **Reasoning** setting turns Qwen thinking on or off through `chat_template_kwargs`. A model listed only in `OPENROUTER_MODELS` is sent to OpenRouter with `OPENROUTER_API_KEY`; every other model goes to `VLM_API_URL` with `AIHUBMIX_API_KEY`. Use model IDs allowed by your key. Never put a real key in `.env.example`; `.env.local` is ignored by Git. Restart the backend after editing. The “API key configured” indicator checks only that a key is present, not that it is valid or has permission to use the selected model.
+The model picker groups options by API channel and shows its icon. Vercel offers `alibaba/qwen3.8-27b`; AIHubMix options come from `VLM_MODELS`. A model listed only in `OPENROUTER_MODELS` is sent to OpenRouter with `OPENROUTER_API_KEY`. A model listed in `SELF_HOSTED_MODELS` is sent to `SELF_HOSTED_API_URL` without a key. Only the selected channel needs a key (or, for the self-hosted server, its URL). Each request uses that channel’s endpoint and key, without falling back to another channel. Saved results include the channel, actual model ID and API endpoint. For OpenRouter and self-hosted models, **Reasoning** turns thinking on with a token budget; on the self-hosted server it switches Qwen thinking through `chat_template_kwargs`.
+
+Use model IDs allowed by your key. Never put a real key in `.env.example`; `.env.local` is ignored by Git. Restart the backend after editing. The “API key configured” indicator checks only that a key is present, not that it is valid or has permission to use the selected model.
 
 Restart the launcher after changing it. In a recording's **VLM Run** tab, choose the garment, step and context, then click **Run VLM**. Each target point is labelled by one request carrying the target frame plus context frames from the 0.1 s frame cache (generated automatically if missing). Results are saved to `workspace/vlm/<asset_id>/<run_id>.json` and shown next to the saved human annotation. Running sends frames to the API and is billed to the key's account.
 
+### Batch VLM tasks
+
+In **VLM Tasks → New batch task**, choose recordings from Data Library, select a model/channel, an explicit prompt version and inference mode, and assign each recording a shirt or jacket. Sliding-window mode also exposes prediction step and context; image width and request concurrency are saved with the task. Only available MP4s can be submitted. Create & run sends frames to the selected API and uses its credits.
+
+The batch detail page shows a black overall progress bar, per-recording processing stage, status, errors, answer counts and result links. Up to two recordings share the existing processing queue; request concurrency applies within each recording. One failure does not stop the other recordings. Each finished child remains a normal VLM Run, available in its recording's history and comparison picker, with a link back to its batch. The recording also lists associated queued/running batches.
+
+Batch manifests are stored in `workspace/vlm_batches/<batch_id>.json`; child jobs live in `workspace/app.db`, and inference results retain the existing `workspace/vlm/<asset_id>/<run_id>.json` location. These files remain local and ignored by Git. Refreshing or closing a browser does not stop the backend queue. Restarting the backend interrupts unfinished jobs; it does not automatically retry paid requests. Create a new batch for the recordings you want to retry.
+
 ### Prompt versions
 
-The VLM prompt lives in the repository as `prompts/v1.json`, `prompts/v2.json`, …; `v1` is the prompt ported from the DM2350 pilot. In **Prompt Library**, open a version and choose **New version from …** to edit its context, phase definitions and guidance, with a live preview of the full prompt. The description of the frames and the JSON answer format are fixed, so every version uses the same labels and output. Saving writes a new file and never changes an existing one; **commit the new file** so teammates get it. VLM Run uses the newest version unless you pick one, and each run records the version, its hash and its wording, so results stay comparable. **VLM Tasks** lists every run with its recording, prompt version, setup and how many targets were answered; click a run to open it in that recording's VLM Run tab. To compare runs with annotations, export them as CSV or JSON from **VLM Tasks** (ticked runs, or all shown) or from a run's **Export** in VLM Run. Each run becomes one file named `<video name>_<run id>`; several runs download as one zip. A file has one row per final phase segment (`phase`, `start_ms`, `end_ms`, `[start_ms,end_ms)`) with the run's model, endpoint, reasoning, prompt version and `source_hash`, using the same `video_id`, `source_hash` and phase columns as the annotation export so the two join directly. Comparing results with annotations belongs to Evaluation (planned).
+The VLM prompt lives in the repository as `prompts/v1.json`, `prompts/v2.json`, …; `v1` is the prompt ported from the DM2350 pilot. In **Prompt Library**, open a version and choose **New version from …** to edit its context, phase definitions and guidance, with a live preview of the full prompt. The description of the frames and the JSON answer format are fixed, so every version uses the same labels and output. Saving writes a new file and never changes an existing one; **commit the new file** so teammates get it. VLM Run uses the newest version unless you pick one, and each run records the version, its hash and its wording, so results stay comparable. **VLM Tasks** lists every run with its recording, prompt version, setup and how many targets were answered; click a run to open it in that recording's VLM Run tab. To compare runs with annotations, export them as CSV or JSON from **VLM Tasks** (ticked runs, or all shown) or from a run's **Export** in VLM Run. Each run becomes one file named `<video name>_<run id>`; several runs download as one zip. A file has one row per final phase segment (`phase`, `start_ms`, `end_ms`, `[start_ms,end_ms)`) with the run's model, endpoint, reasoning, prompt version and `source_hash`, using the same `video_id`, `source_hash` and phase columns as the annotation export so the two join directly. The VLM Run timeline supports comparing saved results for the same recording; aggregate Evaluation is planned.
 
 ## 2. Project directories
 

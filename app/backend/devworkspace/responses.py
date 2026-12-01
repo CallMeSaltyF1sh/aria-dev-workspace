@@ -172,12 +172,22 @@ class AnnotationExportSummary(BaseModel):
     missing_source_count: int
 
 
+class VlmModelOption(BaseModel):
+    id: str
+    model: str
+    provider: Literal["aihubmix", "vercel", "openrouter", "self_hosted"]
+    provider_name: str
+    key_env: str
+    api_url: str
+    configured: bool
+    reasoning: bool = False
+
+
 class VlmConfigOutput(BaseModel):
     configured: bool
     api_url: str
     models: list[str]
-    openrouter_models: list[str] = Field(default_factory=list)
-    self_hosted_models: list[str] = Field(default_factory=list)
+    model_options: list[VlmModelOption]
 
 
 class PromptSummary(BaseModel):
@@ -203,6 +213,7 @@ class PromptOutput(PromptSummary, PromptPreview):
 
 
 class VlmRunSummary(BaseModel):
+    provider: Literal["aihubmix", "vercel", "openrouter", "self_hosted"] = "aihubmix"
     id: str
     created_at: str
     mode: str = "slide"
@@ -281,3 +292,28 @@ class AnnotationImportPreview(BaseModel):
 class AnnotationImportResult(BaseModel):
     imported: int
     skipped: int
+
+
+class BatchChildOutput(BaseModel):
+    asset_id: str
+    video_id: str
+    garment: str
+    job_id: str | None
+    status: str
+    error: str | None
+    progress: dict[str, Any] | None
+    run_id: str | None
+    counts: dict[str, int] | None
+
+
+class VlmBatchOutput(BaseModel):
+    id: str
+    name: str
+    created_at: str
+    settings: dict[str, Any]
+    provider: str
+    model: str
+    children: list[BatchChildOutput]
+    status: str
+    completed: int
+    total: int

@@ -4,2641 +4,2942 @@
  */
 
 export interface paths {
-    "/api/health": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Health */
-        get: operations["health_api_health_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/library": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Library */
-        get: operations["library_api_library_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/scan": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Scan */
-        post: operations["scan_api_scan_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/annotations/export-summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Annotation Export Summary */
-        get: operations["annotation_export_summary_api_annotations_export_summary_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/annotations/exportable": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Annotation Exportable */
-        get: operations["annotation_exportable_api_annotations_exportable_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/annotations/export": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Annotation Export */
-        get: operations["annotation_export_api_annotations_export_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/annotations/import-preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Annotation Import Preview */
-        post: operations["annotation_import_preview_api_annotations_import_preview_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/annotations/import": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Annotation Import */
-        post: operations["annotation_import_api_annotations_import_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/directories": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Directory Create */
-        post: operations["directory_create_api_directories_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Directory Rename */
-        patch: operations["directory_rename_api_directories_patch"];
-        trace?: never;
-    };
-    "/api/import": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Import Media */
-        post: operations["import_media_api_import_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/deletion-preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Deletion Preview */
-        post: operations["deletion_preview_api_deletion_preview_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/delete": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Delete */
-        post: operations["delete_api_delete_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/assets/{asset_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Asset Detail */
-        get: operations["asset_detail_api_assets__asset_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/assets/{asset_id}/study": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Study */
-        put: operations["study_api_assets__asset_id__study_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/assets/{asset_id}/media": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Recording */
-        get: operations["recording_api_assets__asset_id__media_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/assets/{asset_id}/timestamps": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Timestamps */
-        get: operations["timestamps_api_assets__asset_id__timestamps_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/assets/{asset_id}/annotation": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Annotation */
-        get: operations["annotation_api_assets__asset_id__annotation_get"];
-        /** Save Annotation */
-        put: operations["save_annotation_api_assets__asset_id__annotation_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/assets/{asset_id}/frames": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Frames */
-        get: operations["frames_api_assets__asset_id__frames_get"];
-        put?: never;
-        /** Generate Frames */
-        post: operations["generate_frames_api_assets__asset_id__frames_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/assets/{asset_id}/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Prepare Preview */
-        post: operations["prepare_preview_api_assets__asset_id__preview_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/frame-groups": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** All Frame Groups */
-        get: operations["all_frame_groups_api_frame_groups_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/assets/{asset_id}/frames/{group_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Frame Page */
-        get: operations["frame_page_api_assets__asset_id__frames__group_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/assets/{asset_id}/frames/{group_id}/{filename}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Frame File */
-        get: operations["frame_file_api_assets__asset_id__frames__group_id___filename__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vrs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Vrs Files */
-        get: operations["vrs_files_api_vrs_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vrs/{name}/convert": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Vrs Convert */
-        post: operations["vrs_convert_api_vrs__name__convert_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vlm/config": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Vlm Config */
-        get: operations["vlm_config_api_vlm_config_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/prompts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Prompt List */
-        get: operations["prompt_list_api_prompts_get"];
-        put?: never;
-        /** Prompt Create */
-        post: operations["prompt_create_api_prompts_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/prompts/{prompt_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Prompt Detail */
-        get: operations["prompt_detail_api_prompts__prompt_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/prompts/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Prompt Preview */
-        post: operations["prompt_preview_api_prompts_preview_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/assets/{asset_id}/vlm": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Vlm Runs */
-        get: operations["vlm_runs_api_assets__asset_id__vlm_get"];
-        put?: never;
-        /** Start Vlm */
-        post: operations["start_vlm_api_assets__asset_id__vlm_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vlm/runs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Vlm All Runs */
-        get: operations["vlm_all_runs_api_vlm_runs_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/assets/{asset_id}/vlm/{run_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Vlm Run */
-        get: operations["vlm_run_api_assets__asset_id__vlm__run_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/jobs/{job_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Job Status */
-        get: operations["job_status_api_jobs__job_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/jobs/{job_id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Cancel Job */
-        post: operations["cancel_job_api_jobs__job_id__cancel_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/assets/{asset_id}/jobs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Asset Jobs */
-        get: operations["asset_jobs_api_assets__asset_id__jobs_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/openapi.json": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Schema */
-        get: operations["schema_api_openapi_json_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/{path}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Frontend */
-        get: operations["frontend__path__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
+  '/api/health': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Health */
+    get: operations['health_api_health_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/library': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Library */
+    get: operations['library_api_library_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/scan': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Scan */
+    post: operations['scan_api_scan_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/annotations/export-summary': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Annotation Export Summary */
+    get: operations['annotation_export_summary_api_annotations_export_summary_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/annotations/exportable': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Annotation Exportable */
+    get: operations['annotation_exportable_api_annotations_exportable_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/annotations/export': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Annotation Export */
+    get: operations['annotation_export_api_annotations_export_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/annotations/import-preview': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Annotation Import Preview */
+    post: operations['annotation_import_preview_api_annotations_import_preview_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/annotations/import': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Annotation Import */
+    post: operations['annotation_import_api_annotations_import_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/directories': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Directory Create */
+    post: operations['directory_create_api_directories_post']
+    delete?: never
+    options?: never
+    head?: never
+    /** Directory Rename */
+    patch: operations['directory_rename_api_directories_patch']
+    trace?: never
+  }
+  '/api/import': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Import Media */
+    post: operations['import_media_api_import_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/deletion-preview': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Deletion Preview */
+    post: operations['deletion_preview_api_deletion_preview_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/delete': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Delete */
+    post: operations['delete_api_delete_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/assets/{asset_id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Asset Detail */
+    get: operations['asset_detail_api_assets__asset_id__get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/assets/{asset_id}/study': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /** Study */
+    put: operations['study_api_assets__asset_id__study_put']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/assets/{asset_id}/media': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Recording */
+    get: operations['recording_api_assets__asset_id__media_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/assets/{asset_id}/timestamps': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Timestamps */
+    get: operations['timestamps_api_assets__asset_id__timestamps_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/assets/{asset_id}/annotation': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Annotation */
+    get: operations['annotation_api_assets__asset_id__annotation_get']
+    /** Save Annotation */
+    put: operations['save_annotation_api_assets__asset_id__annotation_put']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/assets/{asset_id}/frames': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Frames */
+    get: operations['frames_api_assets__asset_id__frames_get']
+    put?: never
+    /** Generate Frames */
+    post: operations['generate_frames_api_assets__asset_id__frames_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/assets/{asset_id}/preview': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Prepare Preview */
+    post: operations['prepare_preview_api_assets__asset_id__preview_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/frame-groups': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** All Frame Groups */
+    get: operations['all_frame_groups_api_frame_groups_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/assets/{asset_id}/frames/{group_id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Frame Page */
+    get: operations['frame_page_api_assets__asset_id__frames__group_id__get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/assets/{asset_id}/frames/{group_id}/{filename}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Frame File */
+    get: operations['frame_file_api_assets__asset_id__frames__group_id___filename__get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/vrs': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Vrs Files */
+    get: operations['vrs_files_api_vrs_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/vrs/{name}/convert': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Vrs Convert */
+    post: operations['vrs_convert_api_vrs__name__convert_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/vlm/batches': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Batch List */
+    get: operations['batch_list_api_vlm_batches_get']
+    put?: never
+    /** Batch Create */
+    post: operations['batch_create_api_vlm_batches_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/vlm/batches/{batch_id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Batch Get */
+    get: operations['batch_get_api_vlm_batches__batch_id__get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/vlm/config': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Vlm Config */
+    get: operations['vlm_config_api_vlm_config_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/prompts': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Prompt List */
+    get: operations['prompt_list_api_prompts_get']
+    put?: never
+    /** Prompt Create */
+    post: operations['prompt_create_api_prompts_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/prompts/{prompt_id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Prompt Detail */
+    get: operations['prompt_detail_api_prompts__prompt_id__get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/prompts/preview': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Prompt Preview */
+    post: operations['prompt_preview_api_prompts_preview_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/assets/{asset_id}/vlm': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Vlm Runs */
+    get: operations['vlm_runs_api_assets__asset_id__vlm_get']
+    put?: never
+    /** Start Vlm */
+    post: operations['start_vlm_api_assets__asset_id__vlm_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/vlm/runs': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Vlm All Runs */
+    get: operations['vlm_all_runs_api_vlm_runs_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/vlm/export': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Vlm Export
+     * @description `run`: repeated "<asset_id>/<run_id>"; omitted exports every saved run.
+     */
+    get: operations['vlm_export_api_vlm_export_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/assets/{asset_id}/vlm/{run_id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Vlm Run */
+    get: operations['vlm_run_api_assets__asset_id__vlm__run_id__get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/jobs/{job_id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Job Status */
+    get: operations['job_status_api_jobs__job_id__get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/jobs/{job_id}/cancel': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Cancel Job */
+    post: operations['cancel_job_api_jobs__job_id__cancel_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/assets/{asset_id}/jobs': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Asset Jobs */
+    get: operations['asset_jobs_api_assets__asset_id__jobs_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/openapi.json': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Schema */
+    get: operations['schema_api_openapi_json_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/{path}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Frontend */
+    get: operations['frontend__path__get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
 }
-export type webhooks = Record<string, never>;
+export type webhooks = Record<string, never>
 export interface components {
-    schemas: {
-        /** AnnotationExportItem */
-        AnnotationExportItem: {
-            /** Asset Id */
-            asset_id: string;
-            /** Video Id */
-            video_id: string;
-            /** Saved At */
-            saved_at: string | null;
-            /**
-             * Source Status
-             * @enum {string}
-             */
-            source_status: "current" | "changed" | "missing";
-            /** Segment Count */
-            segment_count: number;
-            /** Unlabeled Count */
-            unlabeled_count: number;
-        };
-        /** AnnotationExportSummary */
-        AnnotationExportSummary: {
-            /** Recording Count */
-            recording_count: number;
-            /** Segment Count */
-            segment_count: number;
-            /** Unlabeled Count */
-            unlabeled_count: number;
-            /** Changed Source Count */
-            changed_source_count: number;
-            /** Missing Source Count */
-            missing_source_count: number;
-        };
-        /** AnnotationImportPreview */
-        AnnotationImportPreview: {
-            /** Rows */
-            rows: components["schemas"]["AnnotationImportRow"][];
-            /** Counts */
-            counts: {
-                [key: string]: number;
-            };
-            /** Token */
-            token: string;
-        };
-        /** AnnotationImportResult */
-        AnnotationImportResult: {
-            /** Imported */
-            imported: number;
-            /** Skipped */
-            skipped: number;
-        };
-        /** AnnotationImportRow */
-        AnnotationImportRow: {
-            /** Index */
-            index: number;
-            /** Video Id */
-            video_id: string;
-            /** Source Hash */
-            source_hash: string;
-            /** Segment Count */
-            segment_count: number;
-            /** Unlabeled Count */
-            unlabeled_count: number;
-            /** Asset Id */
-            asset_id: string | null;
-            /** Local Path */
-            local_path: string | null;
-            /** Local Revision */
-            local_revision: number;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "new" | "conflict" | "identical" | "no_match" | "ambiguous" | "invalid";
-            /** Message */
-            message: string;
-        };
-        /** AssetOutput */
-        AssetOutput: {
-            /** Id */
-            id: string;
-            /** Path */
-            path: string;
-            /** Hash */
-            hash: string;
-            /** Fingerprint */
-            fingerprint: string;
-            /** Missing */
-            missing: number;
-            /** Device */
-            device?: string | null;
-            info: components["schemas"]["MediaInfo"];
-            /** Study */
-            study: {
-                [key: string]: string;
-            };
-            /**
-             * Annotation
-             * @default not_started
-             */
-            annotation: string;
-        };
-        /** Body_annotation_import_api_annotations_import_post */
-        Body_annotation_import_api_annotations_import_post: {
-            /** File */
-            file: string;
-            /** Token */
-            token: string;
-            /**
-             * Overwrite
-             * @default []
-             */
-            overwrite: string[];
-        };
-        /** Body_annotation_import_preview_api_annotations_import_preview_post */
-        Body_annotation_import_preview_api_annotations_import_preview_post: {
-            /** File */
-            file: string;
-        };
-        /** Body_import_media_api_import_post */
-        Body_import_media_api_import_post: {
-            /** File */
-            file: string;
-            /**
-             * Directory
-             * @default
-             */
-            directory: string;
-            /**
-             * Name
-             * @default
-             */
-            name: string;
-            /**
-             * Allow Duplicate
-             * @default false
-             */
-            allow_duplicate: boolean;
-        };
-        /** DeleteInput */
-        DeleteInput: {
-            /**
-             * Ids
-             * @default []
-             */
-            ids: string[];
-            /** Directory */
-            directory?: string | null;
-            /** Token */
-            token?: string | null;
-        };
-        /** DeletionOutput */
-        DeletionOutput: {
-            /** Files */
-            files: string[];
-            /**
-             * Records
-             * @default []
-             */
-            records: string[];
-            /** Token */
-            token: string;
-            /** Annotations */
-            annotations: number;
-            /** Frame Groups */
-            frame_groups: number;
-            /**
-             * Vlm Runs
-             * @default 0
-             */
-            vlm_runs: number;
-        };
-        /** DirectoryInput */
-        DirectoryInput: {
-            /** Path */
-            path: string;
-            /** New Name */
-            new_name?: string | null;
-        };
-        /** DraftInput */
-        DraftInput: {
-            /** Revision */
-            revision: number;
-            /** Intervals */
-            intervals: components["schemas"]["Interval"][];
-        };
-        /** DraftOutput */
-        DraftOutput: {
-            /** Asset Id */
-            asset_id: string;
-            /** Source Hash */
-            source_hash: string;
-            /** Duration Ms */
-            duration_ms: number;
-            /** Revision */
-            revision: number;
-            /** Schema Version */
-            schema_version: number;
-            /** Labels Version */
-            labels_version: string;
-            /** Time Basis */
-            time_basis: string;
-            /** Intervals */
-            intervals: components["schemas"]["IntervalOutput"][];
-            /** Source Changed */
-            source_changed: boolean;
-            /** Saved At */
-            saved_at?: string | null;
-            /** Annotator Id */
-            annotator_id?: string | null;
-        };
-        /** FrameInput */
-        FrameInput: {
-            /**
-             * Interval Ms
-             * @default 100
-             * @constant
-             */
-            interval_ms: 100;
-            /**
-             * Width
-             * @default 1280
-             */
-            width: number;
-        };
-        /** FrameOutput */
-        FrameOutput: {
-            /** File */
-            file: string;
-            /** Requested Ms */
-            requested_ms: number;
-            /** Actual Ms */
-            actual_ms: number;
-            /** Index */
-            index: number;
-            /**
-             * Is Target
-             * @default false
-             */
-            is_target: boolean;
-            /**
-             * Requested Times Ms
-             * @default []
-             */
-            requested_times_ms: number[];
-            /** Width */
-            width?: number | null;
-            /** Height */
-            height?: number | null;
-            /** Device Time Ns */
-            device_time_ns?: number | null;
-        };
-        /** FramePageOutput */
-        FramePageOutput: {
-            /** Frames */
-            frames: components["schemas"]["FrameOutput"][];
-            /** Total */
-            total: number;
-            /** Page */
-            page: number;
-            /** Page Size */
-            page_size: number;
-            /** Page Count */
-            page_count: number;
-        };
-        /** FrameSetOutput */
-        FrameSetOutput: {
-            /** Id */
-            id: string;
-            /** Asset Id */
-            asset_id: string;
-            /** Source Hash */
-            source_hash: string;
-            /** Created At */
-            created_at: string;
-            /** Mode */
-            mode: string;
-            /** Settings */
-            settings: {
-                [key: string]: unknown;
-            };
-            /** Time Basis */
-            time_basis: string;
-            /** Schema Version */
-            schema_version: number;
-            /** Frame Count */
-            frame_count: number;
-            /** Sample Count */
-            sample_count: number;
-            /** Source Changed */
-            source_changed: boolean;
-        };
-        /** HTTPValidationError */
-        HTTPValidationError: {
-            /** Detail */
-            detail?: components["schemas"]["ValidationError"][];
-        };
-        /** Interval */
-        Interval: {
-            /** Start Ms */
-            start_ms: number;
-            /** End Ms */
-            end_ms: number;
-            /** Phase */
-            phase: ("P0" | "P1" | "P2" | "P3" | "P4" | "unclear") | null;
-        };
-        /** IntervalOutput */
-        IntervalOutput: {
-            /** Start Ms */
-            start_ms: number;
-            /** End Ms */
-            end_ms: number;
-            /** Phase */
-            phase: ("P0" | "P1" | "P2" | "P3" | "P4" | "unclear") | null;
-        };
-        /** JobOutput */
-        JobOutput: {
-            /** Id */
-            id: string;
-            /** Asset Id */
-            asset_id: string;
-            /** Kind */
-            kind: string;
-            /** Key */
-            key: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "queued" | "running" | "completed" | "failed" | "interrupted" | "cancelled";
-            /** Created At */
-            created_at?: string | null;
-            /** Result */
-            result?: {
-                [key: string]: unknown;
-            } | null;
-            /** Error */
-            error?: string | null;
-            /** Progress */
-            progress?: {
-                [key: string]: unknown;
-            } | null;
-        };
-        /** LibraryOutput */
-        LibraryOutput: {
-            /** Assets */
-            assets: components["schemas"]["AssetOutput"][];
-            /** Directories */
-            directories: string[];
-            /** Phases */
-            phases: {
-                [key: string]: components["schemas"]["PhaseOutput"];
-            };
-        };
-        /** MediaInfo */
-        MediaInfo: {
-            /** Status */
-            status: string;
-            /** Duration Ms */
-            duration_ms?: number | null;
-            /** Width */
-            width?: number | null;
-            /** Height */
-            height?: number | null;
-            /** Fps */
-            fps?: number | null;
-            /** Codec */
-            codec?: string | null;
-            /** Error */
-            error?: string | null;
-            /**
-             * Time Basis
-             * @default media_time
-             */
-            time_basis: string;
-        } & {
-            [key: string]: unknown;
-        };
-        /** PhaseOutput */
-        PhaseOutput: {
-            /** Name */
-            name: string;
-            /** Color */
-            color: string;
-        };
-        /** PromptInput */
-        PromptInput: {
-            /** Context */
-            context: string;
-            /** Phases */
-            phases: string;
-            /** Guidance */
-            guidance: string;
-            /** Based On */
-            based_on: string;
-            /** Name */
-            name: string;
-            /**
-             * Note
-             * @default
-             */
-            note: string;
-        };
-        /** PromptOutput */
-        PromptOutput: {
-            /** Hash */
-            hash: string;
-            /** Example */
-            example: string;
-            /** Id */
-            id: string;
-            /** Name */
-            name: string;
-            /** Based On */
-            based_on: string | null;
-            /** Created At */
-            created_at: string;
-            /** Note */
-            note: string;
-            /** Context */
-            context: string;
-            /** Phases */
-            phases: string;
-            /** Guidance */
-            guidance: string;
-            /** Template */
-            template: string;
-            /** File */
-            file: string;
-        };
-        /** PromptPreview */
-        PromptPreview: {
-            /** Hash */
-            hash: string;
-            /** Example */
-            example: string;
-        };
-        /** PromptSummary */
-        PromptSummary: {
-            /** Id */
-            id: string;
-            /** Name */
-            name: string;
-            /** Based On */
-            based_on: string | null;
-            /** Created At */
-            created_at: string;
-            /** Note */
-            note: string;
-            /** Hash */
-            hash: string;
-        };
-        /** PromptText */
-        PromptText: {
-            /** Context */
-            context: string;
-            /** Phases */
-            phases: string;
-            /** Guidance */
-            guidance: string;
-        };
-        /** StudyInput */
-        StudyInput: {
-            /**
-             * Participant
-             * @default
-             */
-            participant: string;
-            /**
-             * Trial
-             * @default
-             */
-            trial: string;
-            /**
-             * Garment
-             * @default
-             * @enum {string}
-             */
-            garment: "" | "shirt" | "jacket";
-            /**
-             * Condition
-             * @default
-             * @enum {string}
-             */
-            condition: "" | "sighted" | "touch-only";
-            /**
-             * Split
-             * @default
-             * @enum {string}
-             */
-            split: "" | "development" | "test" | "training";
-            /**
-             * Overlay
-             * @default
-             * @enum {string}
-             */
-            overlay: "" | "clean" | "annotated";
-        };
-        /** ValidationError */
-        ValidationError: {
-            /** Location */
-            loc: (string | number)[];
-            /** Message */
-            msg: string;
-            /** Error Type */
-            type: string;
-            /** Input */
-            input?: unknown;
-            /** Context */
-            ctx?: Record<string, never>;
-        };
-        /** VlmAttemptOutput */
-        VlmAttemptOutput: {
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "valid" | "invalid_output" | "request_failed";
-            /** Raw */
-            raw?: string | null;
-            /** Error */
-            error?: string | null;
-        };
-        /** VlmConfigOutput */
-        VlmConfigOutput: {
-            /** Configured */
-            configured: boolean;
-            /** Api Url */
-            api_url: string;
-            /** Models */
-            models: string[];
-            /** Openrouter Models */
-            openrouter_models?: string[];
-            /** Self Hosted Models */
-            self_hosted_models?: string[];
-        };
-        /** VlmInput */
-        VlmInput: {
-            /**
-             * Mode
-             * @default slide
-             * @enum {string}
-             */
-            mode: "slide" | "two_stage";
-            /**
-             * Model
-             * @default qwen3-vl-plus
-             */
-            model: string;
-            /**
-             * Garment
-             * @default
-             * @enum {string}
-             */
-            garment: "" | "shirt" | "jacket";
-            /**
-             * Step Ms
-             * @default 500
-             * @enum {integer}
-             */
-            step_ms: 500 | 1000 | 2000;
-            /**
-             * Context Ms
-             * @default 2000
-             * @enum {integer}
-             */
-            context_ms: 0 | 1000 | 2000 | 4000;
-            /**
-             * Width
-             * @default 640
-             */
-            width: number;
-            /**
-             * Workers
-             * @default 8
-             */
-            workers: number;
-            /** Prompt Id */
-            prompt_id?: string | null;
-            /**
-             * Reasoning
-             * @default off
-             * @enum {string}
-             */
-            reasoning: "off" | "low" | "medium";
-        };
-        /** VlmPhaseOutput */
-        VlmPhaseOutput: {
-            /** Label */
-            label: string;
-            /** Start Ms */
-            start_ms: number;
-            /** End Ms */
-            end_ms: number;
-        };
-        /** VlmRunListItem */
-        VlmRunListItem: {
-            /** Id */
-            id: string;
-            /** Created At */
-            created_at: string;
-            /**
-             * Mode
-             * @default slide
-             */
-            mode: string;
-            /** Settings */
-            settings: {
-                [key: string]: unknown;
-            };
-            /** Seconds */
-            seconds: number;
-            /** Counts */
-            counts: {
-                [key: string]: number;
-            };
-            /**
-             * Status
-             * @default completed
-             * @enum {string}
-             */
-            status: "completed" | "partially_completed" | "failed";
-            /** Error */
-            error?: string | null;
-            /** Asset Id */
-            asset_id: string;
-            /** Video Id */
-            video_id: string;
-            /** Prompt Id */
-            prompt_id: string;
-            /** Prompt Hash */
-            prompt_hash: string;
-        };
-        /** VlmRunOutput */
-        VlmRunOutput: {
-            /** Id */
-            id: string;
-            /** Created At */
-            created_at: string;
-            /** Mode */
-            mode: string;
-            /** Settings */
-            settings: {
-                [key: string]: unknown;
-            };
-            /** Seconds */
-            seconds: number;
-            /** Counts */
-            counts: {
-                [key: string]: number;
-            };
-            /**
-             * Status
-             * @default completed
-             * @enum {string}
-             */
-            status: "completed" | "partially_completed" | "failed";
-            /** Error */
-            error?: string | null;
-            /** Asset Id */
-            asset_id: string;
-            /** Source Hash */
-            source_hash: string;
-            /** Frame Set Id */
-            frame_set_id: string;
-            /** Api Url */
-            api_url: string;
-            /** Prompt Hash */
-            prompt_hash: string;
-            /** Prompt Id */
-            prompt_id?: string | null;
-            /** Prompt */
-            prompt?: {
-                [key: string]: string;
-            } | null;
-            /** Windows */
-            windows: components["schemas"]["VlmWindowOutput"][];
-            /** Phases */
-            phases: components["schemas"]["VlmPhaseOutput"][];
-        };
-        /** VlmRunSummary */
-        VlmRunSummary: {
-            /** Id */
-            id: string;
-            /** Created At */
-            created_at: string;
-            /**
-             * Mode
-             * @default slide
-             */
-            mode: string;
-            /** Settings */
-            settings: {
-                [key: string]: unknown;
-            };
-            /** Seconds */
-            seconds: number;
-            /** Counts */
-            counts: {
-                [key: string]: number;
-            };
-            /**
-             * Status
-             * @default completed
-             * @enum {string}
-             */
-            status: "completed" | "partially_completed" | "failed";
-            /** Error */
-            error?: string | null;
-        };
-        /** VlmWindowOutput */
-        VlmWindowOutput: {
-            /** Start Ms */
-            start_ms: number;
-            /** End Ms */
-            end_ms: number;
-            /** Target Ms */
-            target_ms: number;
-            /** Actual Target Ms */
-            actual_target_ms: number;
-            /** Context Ms */
-            context_ms: number[];
-            /** Label */
-            label: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "valid" | "invalid_output" | "request_failed";
-            /** Reason */
-            reason?: string | null;
-            /** Error */
-            error?: string | null;
-            /** Raw */
-            raw?: string | null;
-            /** Attempts */
-            attempts?: components["schemas"]["VlmAttemptOutput"][];
-        };
-        /** VrsConvertInput */
-        VrsConvertInput: {
-            /**
-             * Audio
-             * @default true
-             */
-            audio: boolean;
-            /**
-             * Eye Gaze
-             * @default false
-             */
-            eye_gaze: boolean;
-            /**
-             * Hands
-             * @default false
-             */
-            hands: boolean;
-            /** Width */
-            width?: (1920 | 1280 | 960 | 640) | null;
-        };
-        /** VrsExportOutput */
-        VrsExportOutput: {
-            /** Source Hash */
-            source_hash: string;
-            /** Created At */
-            created_at: string;
-            settings: components["schemas"]["VrsExportSettings"];
-            /** Time Zero Device Ns */
-            time_zero_device_ns: number;
-            /** Duration Ms */
-            duration_ms: number;
-            /** Mp4 */
-            mp4: string;
-            /** Details */
-            details: {
-                [key: string]: unknown;
-            };
-        };
-        /** VrsExportSettings */
-        VrsExportSettings: {
-            /** Audio */
-            audio: boolean;
-            /** Eye Gaze */
-            eye_gaze: boolean;
-            /** Hands */
-            hands: boolean;
-            /** Width */
-            width?: number | null;
-        };
-        /** VrsFileOutput */
-        VrsFileOutput: {
-            /** Name */
-            name: string;
-            /** Size */
-            size: number;
-            /** Mp4 */
-            mp4: string;
-            /** Mp4 Exists */
-            mp4_exists: boolean;
-            /** Mp4 Asset Id */
-            mp4_asset_id?: string | null;
-            export?: components["schemas"]["VrsExportOutput"] | null;
-            job?: components["schemas"]["JobOutput"] | null;
-        };
-    };
-    responses: never;
-    parameters: never;
-    requestBodies: never;
-    headers: never;
-    pathItems: never;
+  schemas: {
+    /** AnnotationExportItem */
+    AnnotationExportItem: {
+      /** Asset Id */
+      asset_id: string
+      /** Video Id */
+      video_id: string
+      /** Saved At */
+      saved_at: string | null
+      /**
+       * Source Status
+       * @enum {string}
+       */
+      source_status: 'current' | 'changed' | 'missing'
+      /** Segment Count */
+      segment_count: number
+      /** Unlabeled Count */
+      unlabeled_count: number
+    }
+    /** AnnotationExportSummary */
+    AnnotationExportSummary: {
+      /** Recording Count */
+      recording_count: number
+      /** Segment Count */
+      segment_count: number
+      /** Unlabeled Count */
+      unlabeled_count: number
+      /** Changed Source Count */
+      changed_source_count: number
+      /** Missing Source Count */
+      missing_source_count: number
+    }
+    /** AnnotationImportPreview */
+    AnnotationImportPreview: {
+      /** Rows */
+      rows: components['schemas']['AnnotationImportRow'][]
+      /** Counts */
+      counts: {
+        [key: string]: number
+      }
+      /** Token */
+      token: string
+    }
+    /** AnnotationImportResult */
+    AnnotationImportResult: {
+      /** Imported */
+      imported: number
+      /** Skipped */
+      skipped: number
+    }
+    /** AnnotationImportRow */
+    AnnotationImportRow: {
+      /** Index */
+      index: number
+      /** Video Id */
+      video_id: string
+      /** Source Hash */
+      source_hash: string
+      /** Segment Count */
+      segment_count: number
+      /** Unlabeled Count */
+      unlabeled_count: number
+      /** Asset Id */
+      asset_id: string | null
+      /** Local Path */
+      local_path: string | null
+      /** Local Revision */
+      local_revision: number
+      /**
+       * Status
+       * @enum {string}
+       */
+      status:
+        'new' | 'conflict' | 'identical' | 'no_match' | 'ambiguous' | 'invalid'
+      /** Message */
+      message: string
+    }
+    /** AssetOutput */
+    AssetOutput: {
+      /** Id */
+      id: string
+      /** Path */
+      path: string
+      /** Hash */
+      hash: string
+      /** Fingerprint */
+      fingerprint: string
+      /** Missing */
+      missing: number
+      /** Device */
+      device?: string | null
+      info: components['schemas']['MediaInfo']
+      /** Study */
+      study: {
+        [key: string]: string
+      }
+      /**
+       * Annotation
+       * @default not_started
+       */
+      annotation: string
+    }
+    /** BatchAssetInput */
+    BatchAssetInput: {
+      /** Asset Id */
+      asset_id: string
+      /**
+       * Garment
+       * @enum {string}
+       */
+      garment: 'shirt' | 'jacket'
+    }
+    /** BatchChildOutput */
+    BatchChildOutput: {
+      /** Asset Id */
+      asset_id: string
+      /** Video Id */
+      video_id: string
+      /** Garment */
+      garment: string
+      /** Job Id */
+      job_id: string | null
+      /** Status */
+      status: string
+      /** Error */
+      error: string | null
+      /** Progress */
+      progress: {
+        [key: string]: unknown
+      } | null
+      /** Run Id */
+      run_id: string | null
+      /** Counts */
+      counts: {
+        [key: string]: number
+      } | null
+    }
+    /** BatchInput */
+    BatchInput: {
+      /**
+       * Name
+       * @default
+       */
+      name: string
+      /** Assets */
+      assets: components['schemas']['BatchAssetInput'][]
+      settings: components['schemas']['VlmInput']
+    }
+    /** Body_annotation_import_api_annotations_import_post */
+    Body_annotation_import_api_annotations_import_post: {
+      /** File */
+      file: string
+      /** Token */
+      token: string
+      /**
+       * Overwrite
+       * @default []
+       */
+      overwrite: string[]
+    }
+    /** Body_annotation_import_preview_api_annotations_import_preview_post */
+    Body_annotation_import_preview_api_annotations_import_preview_post: {
+      /** File */
+      file: string
+    }
+    /** Body_import_media_api_import_post */
+    Body_import_media_api_import_post: {
+      /** File */
+      file: string
+      /**
+       * Directory
+       * @default
+       */
+      directory: string
+      /**
+       * Name
+       * @default
+       */
+      name: string
+      /**
+       * Allow Duplicate
+       * @default false
+       */
+      allow_duplicate: boolean
+    }
+    /** DeleteInput */
+    DeleteInput: {
+      /**
+       * Ids
+       * @default []
+       */
+      ids: string[]
+      /** Directory */
+      directory?: string | null
+      /** Token */
+      token?: string | null
+    }
+    /** DeletionOutput */
+    DeletionOutput: {
+      /** Files */
+      files: string[]
+      /**
+       * Records
+       * @default []
+       */
+      records: string[]
+      /** Token */
+      token: string
+      /** Annotations */
+      annotations: number
+      /** Frame Groups */
+      frame_groups: number
+      /**
+       * Vlm Runs
+       * @default 0
+       */
+      vlm_runs: number
+    }
+    /** DirectoryInput */
+    DirectoryInput: {
+      /** Path */
+      path: string
+      /** New Name */
+      new_name?: string | null
+    }
+    /** DraftInput */
+    DraftInput: {
+      /** Revision */
+      revision: number
+      /** Intervals */
+      intervals: components['schemas']['Interval'][]
+    }
+    /** DraftOutput */
+    DraftOutput: {
+      /** Asset Id */
+      asset_id: string
+      /** Source Hash */
+      source_hash: string
+      /** Duration Ms */
+      duration_ms: number
+      /** Revision */
+      revision: number
+      /** Schema Version */
+      schema_version: number
+      /** Labels Version */
+      labels_version: string
+      /** Time Basis */
+      time_basis: string
+      /** Intervals */
+      intervals: components['schemas']['IntervalOutput'][]
+      /** Source Changed */
+      source_changed: boolean
+      /** Saved At */
+      saved_at?: string | null
+      /** Annotator Id */
+      annotator_id?: string | null
+    }
+    /** FrameInput */
+    FrameInput: {
+      /**
+       * Interval Ms
+       * @default 100
+       * @constant
+       */
+      interval_ms: 100
+      /**
+       * Width
+       * @default 1280
+       */
+      width: number
+    }
+    /** FrameOutput */
+    FrameOutput: {
+      /** File */
+      file: string
+      /** Requested Ms */
+      requested_ms: number
+      /** Actual Ms */
+      actual_ms: number
+      /** Index */
+      index: number
+      /**
+       * Is Target
+       * @default false
+       */
+      is_target: boolean
+      /**
+       * Requested Times Ms
+       * @default []
+       */
+      requested_times_ms: number[]
+      /** Width */
+      width?: number | null
+      /** Height */
+      height?: number | null
+      /** Device Time Ns */
+      device_time_ns?: number | null
+    }
+    /** FramePageOutput */
+    FramePageOutput: {
+      /** Frames */
+      frames: components['schemas']['FrameOutput'][]
+      /** Total */
+      total: number
+      /** Page */
+      page: number
+      /** Page Size */
+      page_size: number
+      /** Page Count */
+      page_count: number
+    }
+    /** FrameSetOutput */
+    FrameSetOutput: {
+      /** Id */
+      id: string
+      /** Asset Id */
+      asset_id: string
+      /** Source Hash */
+      source_hash: string
+      /** Created At */
+      created_at: string
+      /** Mode */
+      mode: string
+      /** Settings */
+      settings: {
+        [key: string]: unknown
+      }
+      /** Time Basis */
+      time_basis: string
+      /** Schema Version */
+      schema_version: number
+      /** Frame Count */
+      frame_count: number
+      /** Sample Count */
+      sample_count: number
+      /** Source Changed */
+      source_changed: boolean
+    }
+    /** HTTPValidationError */
+    HTTPValidationError: {
+      /** Detail */
+      detail?: components['schemas']['ValidationError'][]
+    }
+    /** Interval */
+    Interval: {
+      /** Start Ms */
+      start_ms: number
+      /** End Ms */
+      end_ms: number
+      /** Phase */
+      phase: ('P0' | 'P1' | 'P2' | 'P3' | 'P4' | 'unclear') | null
+    }
+    /** IntervalOutput */
+    IntervalOutput: {
+      /** Start Ms */
+      start_ms: number
+      /** End Ms */
+      end_ms: number
+      /** Phase */
+      phase: ('P0' | 'P1' | 'P2' | 'P3' | 'P4' | 'unclear') | null
+    }
+    /** JobOutput */
+    JobOutput: {
+      /** Id */
+      id: string
+      /** Asset Id */
+      asset_id: string
+      /** Kind */
+      kind: string
+      /** Key */
+      key: string
+      /**
+       * Status
+       * @enum {string}
+       */
+      status:
+        | 'queued'
+        | 'running'
+        | 'completed'
+        | 'failed'
+        | 'interrupted'
+        | 'cancelled'
+      /** Created At */
+      created_at?: string | null
+      /** Result */
+      result?: {
+        [key: string]: unknown
+      } | null
+      /** Error */
+      error?: string | null
+      /** Progress */
+      progress?: {
+        [key: string]: unknown
+      } | null
+    }
+    /** LibraryOutput */
+    LibraryOutput: {
+      /** Assets */
+      assets: components['schemas']['AssetOutput'][]
+      /** Directories */
+      directories: string[]
+      /** Phases */
+      phases: {
+        [key: string]: components['schemas']['PhaseOutput']
+      }
+    }
+    /** MediaInfo */
+    MediaInfo: {
+      /** Status */
+      status: string
+      /** Duration Ms */
+      duration_ms?: number | null
+      /** Width */
+      width?: number | null
+      /** Height */
+      height?: number | null
+      /** Fps */
+      fps?: number | null
+      /** Codec */
+      codec?: string | null
+      /** Error */
+      error?: string | null
+      /**
+       * Time Basis
+       * @default media_time
+       */
+      time_basis: string
+    } & {
+      [key: string]: unknown
+    }
+    /** PhaseOutput */
+    PhaseOutput: {
+      /** Name */
+      name: string
+      /** Color */
+      color: string
+    }
+    /** PromptInput */
+    PromptInput: {
+      /** Context */
+      context: string
+      /** Phases */
+      phases: string
+      /** Guidance */
+      guidance: string
+      /** Based On */
+      based_on: string
+      /** Name */
+      name: string
+      /**
+       * Note
+       * @default
+       */
+      note: string
+    }
+    /** PromptOutput */
+    PromptOutput: {
+      /** Hash */
+      hash: string
+      /** Example */
+      example: string
+      /** Id */
+      id: string
+      /** Name */
+      name: string
+      /** Based On */
+      based_on: string | null
+      /** Created At */
+      created_at: string
+      /** Note */
+      note: string
+      /** Context */
+      context: string
+      /** Phases */
+      phases: string
+      /** Guidance */
+      guidance: string
+      /** Template */
+      template: string
+      /** File */
+      file: string
+    }
+    /** PromptPreview */
+    PromptPreview: {
+      /** Hash */
+      hash: string
+      /** Example */
+      example: string
+    }
+    /** PromptSummary */
+    PromptSummary: {
+      /** Id */
+      id: string
+      /** Name */
+      name: string
+      /** Based On */
+      based_on: string | null
+      /** Created At */
+      created_at: string
+      /** Note */
+      note: string
+      /** Hash */
+      hash: string
+    }
+    /** PromptText */
+    PromptText: {
+      /** Context */
+      context: string
+      /** Phases */
+      phases: string
+      /** Guidance */
+      guidance: string
+    }
+    /** StudyInput */
+    StudyInput: {
+      /**
+       * Participant
+       * @default
+       */
+      participant: string
+      /**
+       * Trial
+       * @default
+       */
+      trial: string
+      /**
+       * Garment
+       * @default
+       * @enum {string}
+       */
+      garment: '' | 'shirt' | 'jacket'
+      /**
+       * Condition
+       * @default
+       * @enum {string}
+       */
+      condition: '' | 'sighted' | 'touch-only'
+      /**
+       * Split
+       * @default
+       * @enum {string}
+       */
+      split: '' | 'development' | 'test' | 'training'
+      /**
+       * Overlay
+       * @default
+       * @enum {string}
+       */
+      overlay: '' | 'clean' | 'annotated'
+    }
+    /** ValidationError */
+    ValidationError: {
+      /** Location */
+      loc: (string | number)[]
+      /** Message */
+      msg: string
+      /** Error Type */
+      type: string
+      /** Input */
+      input?: unknown
+      /** Context */
+      ctx?: Record<string, never>
+    }
+    /** VlmAttemptOutput */
+    VlmAttemptOutput: {
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: 'valid' | 'invalid_output' | 'request_failed'
+      /** Raw */
+      raw?: string | null
+      /** Error */
+      error?: string | null
+    }
+    /** VlmBatchOutput */
+    VlmBatchOutput: {
+      /** Id */
+      id: string
+      /** Name */
+      name: string
+      /** Created At */
+      created_at: string
+      /** Settings */
+      settings: {
+        [key: string]: unknown
+      }
+      /** Provider */
+      provider: string
+      /** Model */
+      model: string
+      /** Children */
+      children: components['schemas']['BatchChildOutput'][]
+      /** Status */
+      status: string
+      /** Completed */
+      completed: number
+      /** Total */
+      total: number
+    }
+    /** VlmConfigOutput */
+    VlmConfigOutput: {
+      /** Configured */
+      configured: boolean
+      /** Api Url */
+      api_url: string
+      /** Models */
+      models: string[]
+      /** Model Options */
+      model_options: components['schemas']['VlmModelOption'][]
+    }
+    /** VlmInput */
+    VlmInput: {
+      /**
+       * Mode
+       * @default slide
+       * @enum {string}
+       */
+      mode: 'slide' | 'two_stage'
+      /**
+       * Model
+       * @default qwen3-vl-plus
+       */
+      model: string
+      /**
+       * Garment
+       * @default
+       * @enum {string}
+       */
+      garment: '' | 'shirt' | 'jacket'
+      /**
+       * Step Ms
+       * @default 500
+       * @enum {integer}
+       */
+      step_ms: 500 | 1000 | 2000
+      /**
+       * Context Ms
+       * @default 2000
+       * @enum {integer}
+       */
+      context_ms: 0 | 1000 | 2000 | 4000
+      /**
+       * Width
+       * @default 640
+       */
+      width: number
+      /**
+       * Workers
+       * @default 8
+       */
+      workers: number
+      /** Prompt Id */
+      prompt_id?: string | null
+      /**
+       * Reasoning
+       * @default off
+       * @enum {string}
+       */
+      reasoning: 'off' | 'low' | 'medium'
+    }
+    /** VlmModelOption */
+    VlmModelOption: {
+      /** Id */
+      id: string
+      /** Model */
+      model: string
+      /**
+       * Provider
+       * @enum {string}
+       */
+      provider: 'aihubmix' | 'vercel' | 'openrouter' | 'self_hosted'
+      /** Provider Name */
+      provider_name: string
+      /** Key Env */
+      key_env: string
+      /** Api Url */
+      api_url: string
+      /** Configured */
+      configured: boolean
+      /**
+       * Reasoning
+       * @default false
+       */
+      reasoning: boolean
+    }
+    /** VlmPhaseOutput */
+    VlmPhaseOutput: {
+      /** Label */
+      label: string
+      /** Start Ms */
+      start_ms: number
+      /** End Ms */
+      end_ms: number
+    }
+    /** VlmRunListItem */
+    VlmRunListItem: {
+      /**
+       * Provider
+       * @default aihubmix
+       * @enum {string}
+       */
+      provider: 'aihubmix' | 'vercel' | 'openrouter' | 'self_hosted'
+      /** Id */
+      id: string
+      /** Created At */
+      created_at: string
+      /**
+       * Mode
+       * @default slide
+       */
+      mode: string
+      /** Settings */
+      settings: {
+        [key: string]: unknown
+      }
+      /** Seconds */
+      seconds: number
+      /** Counts */
+      counts: {
+        [key: string]: number
+      }
+      /**
+       * Status
+       * @default completed
+       * @enum {string}
+       */
+      status: 'completed' | 'partially_completed' | 'failed'
+      /** Error */
+      error?: string | null
+      /** Asset Id */
+      asset_id: string
+      /** Video Id */
+      video_id: string
+      /** Prompt Id */
+      prompt_id: string
+      /** Prompt Hash */
+      prompt_hash: string
+    }
+    /** VlmRunOutput */
+    VlmRunOutput: {
+      /**
+       * Provider
+       * @default aihubmix
+       * @enum {string}
+       */
+      provider: 'aihubmix' | 'vercel' | 'openrouter' | 'self_hosted'
+      /** Id */
+      id: string
+      /** Created At */
+      created_at: string
+      /** Mode */
+      mode: string
+      /** Settings */
+      settings: {
+        [key: string]: unknown
+      }
+      /** Seconds */
+      seconds: number
+      /** Counts */
+      counts: {
+        [key: string]: number
+      }
+      /**
+       * Status
+       * @default completed
+       * @enum {string}
+       */
+      status: 'completed' | 'partially_completed' | 'failed'
+      /** Error */
+      error?: string | null
+      /** Asset Id */
+      asset_id: string
+      /** Source Hash */
+      source_hash: string
+      /** Frame Set Id */
+      frame_set_id: string
+      /** Api Url */
+      api_url: string
+      /** Prompt Hash */
+      prompt_hash: string
+      /** Prompt Id */
+      prompt_id?: string | null
+      /** Prompt */
+      prompt?: {
+        [key: string]: string
+      } | null
+      /** Windows */
+      windows: components['schemas']['VlmWindowOutput'][]
+      /** Phases */
+      phases: components['schemas']['VlmPhaseOutput'][]
+    }
+    /** VlmRunSummary */
+    VlmRunSummary: {
+      /**
+       * Provider
+       * @default aihubmix
+       * @enum {string}
+       */
+      provider: 'aihubmix' | 'vercel' | 'openrouter' | 'self_hosted'
+      /** Id */
+      id: string
+      /** Created At */
+      created_at: string
+      /**
+       * Mode
+       * @default slide
+       */
+      mode: string
+      /** Settings */
+      settings: {
+        [key: string]: unknown
+      }
+      /** Seconds */
+      seconds: number
+      /** Counts */
+      counts: {
+        [key: string]: number
+      }
+      /**
+       * Status
+       * @default completed
+       * @enum {string}
+       */
+      status: 'completed' | 'partially_completed' | 'failed'
+      /** Error */
+      error?: string | null
+    }
+    /** VlmWindowOutput */
+    VlmWindowOutput: {
+      /** Start Ms */
+      start_ms: number
+      /** End Ms */
+      end_ms: number
+      /** Target Ms */
+      target_ms: number
+      /** Actual Target Ms */
+      actual_target_ms: number
+      /** Context Ms */
+      context_ms: number[]
+      /** Label */
+      label: string
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: 'valid' | 'invalid_output' | 'request_failed'
+      /** Reason */
+      reason?: string | null
+      /** Error */
+      error?: string | null
+      /** Raw */
+      raw?: string | null
+      /** Attempts */
+      attempts?: components['schemas']['VlmAttemptOutput'][]
+    }
+    /** VrsConvertInput */
+    VrsConvertInput: {
+      /**
+       * Audio
+       * @default true
+       */
+      audio: boolean
+      /**
+       * Eye Gaze
+       * @default false
+       */
+      eye_gaze: boolean
+      /**
+       * Hands
+       * @default false
+       */
+      hands: boolean
+      /** Width */
+      width?: (1920 | 1280 | 960 | 640) | null
+    }
+    /** VrsExportOutput */
+    VrsExportOutput: {
+      /** Source Hash */
+      source_hash: string
+      /** Created At */
+      created_at: string
+      settings: components['schemas']['VrsExportSettings']
+      /** Time Zero Device Ns */
+      time_zero_device_ns: number
+      /** Duration Ms */
+      duration_ms: number
+      /** Mp4 */
+      mp4: string
+      /** Details */
+      details: {
+        [key: string]: unknown
+      }
+    }
+    /** VrsExportSettings */
+    VrsExportSettings: {
+      /** Audio */
+      audio: boolean
+      /** Eye Gaze */
+      eye_gaze: boolean
+      /** Hands */
+      hands: boolean
+      /** Width */
+      width?: number | null
+    }
+    /** VrsFileOutput */
+    VrsFileOutput: {
+      /** Name */
+      name: string
+      /** Size */
+      size: number
+      /** Mp4 */
+      mp4: string
+      /** Mp4 Exists */
+      mp4_exists: boolean
+      /** Mp4 Asset Id */
+      mp4_asset_id?: string | null
+      export?: components['schemas']['VrsExportOutput'] | null
+      job?: components['schemas']['JobOutput'] | null
+    }
+  }
+  responses: never
+  parameters: never
+  requestBodies: never
+  headers: never
+  pathItems: never
 }
-export type $defs = Record<string, never>;
+export type $defs = Record<string, never>
 export interface operations {
-    health_api_health_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-        };
-    };
-    library_api_library_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LibraryOutput"];
-                };
-            };
-        };
-    };
-    scan_api_scan_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LibraryOutput"];
-                };
-            };
-        };
-    };
-    annotation_export_summary_api_annotations_export_summary_get: {
-        parameters: {
-            query?: {
-                asset_id?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AnnotationExportSummary"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    annotation_exportable_api_annotations_exportable_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AnnotationExportItem"][];
-                };
-            };
-        };
-    };
-    annotation_export_api_annotations_export_get: {
-        parameters: {
-            query: {
-                format: "csv" | "json";
-                asset_id?: string[] | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    annotation_import_preview_api_annotations_import_preview_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": components["schemas"]["Body_annotation_import_preview_api_annotations_import_preview_post"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AnnotationImportPreview"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    annotation_import_api_annotations_import_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": components["schemas"]["Body_annotation_import_api_annotations_import_post"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AnnotationImportResult"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    directory_create_api_directories_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DirectoryInput"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LibraryOutput"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    directory_rename_api_directories_patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DirectoryInput"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LibraryOutput"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    import_media_api_import_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": components["schemas"]["Body_import_media_api_import_post"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LibraryOutput"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    deletion_preview_api_deletion_preview_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DeleteInput"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DeletionOutput"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_api_delete_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DeleteInput"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LibraryOutput"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    asset_detail_api_assets__asset_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                asset_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AssetOutput"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    study_api_assets__asset_id__study_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                asset_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StudyInput"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AssetOutput"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    recording_api_assets__asset_id__media_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                asset_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    timestamps_api_assets__asset_id__timestamps_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                asset_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": number[];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    annotation_api_assets__asset_id__annotation_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                asset_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DraftOutput"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    save_annotation_api_assets__asset_id__annotation_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                asset_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DraftInput"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DraftOutput"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    frames_api_assets__asset_id__frames_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                asset_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FrameSetOutput"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    generate_frames_api_assets__asset_id__frames_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                asset_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FrameInput"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JobOutput"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    prepare_preview_api_assets__asset_id__preview_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                asset_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JobOutput"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    all_frame_groups_api_frame_groups_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FrameSetOutput"][];
-                };
-            };
-        };
-    };
-    frame_page_api_assets__asset_id__frames__group_id__get: {
-        parameters: {
-            query?: {
-                page?: number;
-                page_size?: number;
-            };
-            header?: never;
-            path: {
-                asset_id: string;
-                group_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FramePageOutput"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    frame_file_api_assets__asset_id__frames__group_id___filename__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                asset_id: string;
-                group_id: string;
-                filename: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    vrs_files_api_vrs_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VrsFileOutput"][];
-                };
-            };
-        };
-    };
-    vrs_convert_api_vrs__name__convert_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VrsConvertInput"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JobOutput"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    vlm_config_api_vlm_config_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VlmConfigOutput"];
-                };
-            };
-        };
-    };
-    prompt_list_api_prompts_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PromptSummary"][];
-                };
-            };
-        };
-    };
-    prompt_create_api_prompts_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PromptInput"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PromptOutput"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    prompt_detail_api_prompts__prompt_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                prompt_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PromptOutput"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    prompt_preview_api_prompts_preview_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PromptText"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PromptPreview"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    vlm_runs_api_assets__asset_id__vlm_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                asset_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VlmRunSummary"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    start_vlm_api_assets__asset_id__vlm_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                asset_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VlmInput"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JobOutput"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    vlm_all_runs_api_vlm_runs_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VlmRunListItem"][];
-                };
-            };
-        };
-    };
-    vlm_run_api_assets__asset_id__vlm__run_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                asset_id: string;
-                run_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VlmRunOutput"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    job_status_api_jobs__job_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                job_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JobOutput"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    cancel_job_api_jobs__job_id__cancel_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                job_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JobOutput"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    asset_jobs_api_assets__asset_id__jobs_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                asset_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JobOutput"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    schema_api_openapi_json_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-        };
-    };
-    frontend__path__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                path: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
+  health_api_health_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+    }
+  }
+  library_api_library_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['LibraryOutput']
+        }
+      }
+    }
+  }
+  scan_api_scan_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['LibraryOutput']
+        }
+      }
+    }
+  }
+  annotation_export_summary_api_annotations_export_summary_get: {
+    parameters: {
+      query?: {
+        asset_id?: string | null
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AnnotationExportSummary']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  annotation_exportable_api_annotations_exportable_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AnnotationExportItem'][]
+        }
+      }
+    }
+  }
+  annotation_export_api_annotations_export_get: {
+    parameters: {
+      query: {
+        format: 'csv' | 'json'
+        asset_id?: string[] | null
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  annotation_import_preview_api_annotations_import_preview_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'multipart/form-data': components['schemas']['Body_annotation_import_preview_api_annotations_import_preview_post']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AnnotationImportPreview']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  annotation_import_api_annotations_import_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'multipart/form-data': components['schemas']['Body_annotation_import_api_annotations_import_post']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AnnotationImportResult']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  directory_create_api_directories_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DirectoryInput']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['LibraryOutput']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  directory_rename_api_directories_patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DirectoryInput']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['LibraryOutput']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  import_media_api_import_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'multipart/form-data': components['schemas']['Body_import_media_api_import_post']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['LibraryOutput']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  deletion_preview_api_deletion_preview_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DeleteInput']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['DeletionOutput']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  delete_api_delete_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DeleteInput']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['LibraryOutput']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  asset_detail_api_assets__asset_id__get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        asset_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AssetOutput']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  study_api_assets__asset_id__study_put: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        asset_id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['StudyInput']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AssetOutput']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  recording_api_assets__asset_id__media_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        asset_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  timestamps_api_assets__asset_id__timestamps_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        asset_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': number[]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  annotation_api_assets__asset_id__annotation_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        asset_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['DraftOutput']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  save_annotation_api_assets__asset_id__annotation_put: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        asset_id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DraftInput']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['DraftOutput']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  frames_api_assets__asset_id__frames_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        asset_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FrameSetOutput'][]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  generate_frames_api_assets__asset_id__frames_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        asset_id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FrameInput']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['JobOutput']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  prepare_preview_api_assets__asset_id__preview_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        asset_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['JobOutput']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  all_frame_groups_api_frame_groups_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FrameSetOutput'][]
+        }
+      }
+    }
+  }
+  frame_page_api_assets__asset_id__frames__group_id__get: {
+    parameters: {
+      query?: {
+        page?: number
+        page_size?: number
+      }
+      header?: never
+      path: {
+        asset_id: string
+        group_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FramePageOutput']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  frame_file_api_assets__asset_id__frames__group_id___filename__get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        asset_id: string
+        group_id: string
+        filename: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  vrs_files_api_vrs_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['VrsFileOutput'][]
+        }
+      }
+    }
+  }
+  vrs_convert_api_vrs__name__convert_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['VrsConvertInput']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['JobOutput']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  batch_list_api_vlm_batches_get: {
+    parameters: {
+      query?: {
+        asset_id?: string | null
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['VlmBatchOutput'][]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  batch_create_api_vlm_batches_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['BatchInput']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['VlmBatchOutput']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  batch_get_api_vlm_batches__batch_id__get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        batch_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['VlmBatchOutput']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  vlm_config_api_vlm_config_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['VlmConfigOutput']
+        }
+      }
+    }
+  }
+  prompt_list_api_prompts_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PromptSummary'][]
+        }
+      }
+    }
+  }
+  prompt_create_api_prompts_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PromptInput']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PromptOutput']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  prompt_detail_api_prompts__prompt_id__get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        prompt_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PromptOutput']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  prompt_preview_api_prompts_preview_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PromptText']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PromptPreview']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  vlm_runs_api_assets__asset_id__vlm_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        asset_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['VlmRunSummary'][]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  start_vlm_api_assets__asset_id__vlm_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        asset_id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['VlmInput']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['JobOutput']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  vlm_all_runs_api_vlm_runs_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['VlmRunListItem'][]
+        }
+      }
+    }
+  }
+  vlm_export_api_vlm_export_get: {
+    parameters: {
+      query: {
+        format: 'csv' | 'json'
+        run?: string[] | null
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  vlm_run_api_assets__asset_id__vlm__run_id__get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        asset_id: string
+        run_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['VlmRunOutput']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  job_status_api_jobs__job_id__get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        job_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['JobOutput']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  cancel_job_api_jobs__job_id__cancel_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        job_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['JobOutput']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  asset_jobs_api_assets__asset_id__jobs_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        asset_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['JobOutput'][]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  schema_api_openapi_json_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+    }
+  }
+  frontend__path__get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        path: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
 }

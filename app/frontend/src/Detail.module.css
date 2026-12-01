@@ -345,6 +345,10 @@
 .vlmRow {
   cursor: pointer;
 }
+.vlmRow td:nth-child(2),
+.vlmRow td:nth-child(3) {
+  font-size: 12px;
+}
 .vlmActiveRow {
   background: #f5f5f5;
 }
@@ -430,4 +434,52 @@
   background: #f6f6f6;
   font-size: 11px;
   line-height: 1.4;
+}
+
+.comparisonHeader,
+.comparisonControls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.comparisonHeader {
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.comparisonControls {
+  margin-left: auto;
+}
+.comparisonControls label {
+  margin: 0;
+  font-size: 12px;
+}
+.comparisonTrigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  font-size: 12px;
+}
+.comparisonMenu {
+  max-width: min(720px, calc(100vw - 32px));
+}
+.comparisonMenu [role='menuitemcheckbox'] {
+  align-items: center;
+}
+.comparisonName {
+  flex: 1;
+  min-width: 0;
+}
+.comparisonStatus {
+  flex: 0 0 auto;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.comparisonIndicator {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px !important;
+  border: 1px solid var(--line);
+  border-radius: 3px;
 }

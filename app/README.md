@@ -1,6 +1,6 @@
 # Dev Workspace — local Data Library
 
-The first working module manages local MP4 recordings (Aria VRS files are converted to MP4 first), timeline annotations and manually generated full-video frame sets. Prompt Library, VLM Tasks and Evaluation currently show placeholders; no model requests are sent.
+The first working module manages local MP4 recordings (Aria VRS files are converted to MP4 first), timeline annotations and manually generated full-video frame sets. Prompt Library manages versioned prompts. VLM Tasks lists runs and supports multi-recording batch tasks; Evaluation is planned. Starting a VLM task sends frames to its selected API channel.
 
 For a new machine, follow the [root README](../README.md) first. It covers installation, project directories, where recordings belong, generated data locations, backups and annotation sharing. The startup commands below assume the local dependencies have already been installed.
 
@@ -103,7 +103,7 @@ Annotation imports preflight every selected recording before changing drafts. Or
 
 VLM responses require exactly a valid `label` and a nonblank string `reason` (maximum 2,000 characters). Every target records its output-validation attempts, raw output and errors. Bad output remains `invalid_output`, distinct from the legitimate `unclear` phase. Successful, partial and all-failed runs are persisted and listed as `completed`, `partially_completed` or `failed`; details show errors and expandable response attempts. API request failures do not erase earlier target results. Errors during preparation, before target requests begin, remain processing-job errors.
 
-Configuration is in the repository-root `.env.local`: set `AIHUBMIX_API_KEY`, optionally `VLM_MODELS` and `VLM_API_URL` (and `OPENROUTER_API_KEY` with `OPENROUTER_MODELS` for OpenRouter models), then restart the backend. Preserve existing entries when editing; do not overwrite this file with `.env.example` if it already exists. The key-presence indicator does not test credentials or authorize an API call. No real model calls are made by the regression tests.
+Configuration is in the repository-root `.env.local`: set `AIHUBMIX_API_KEY` for AIHubMix, `AI_GATEWAY_API_KEY` for Vercel AI Gateway, `OPENROUTER_API_KEY` with `OPENROUTER_MODELS` for OpenRouter, or `SELF_HOSTED_API_URL` with `SELF_HOSTED_MODELS` for a self-hosted vLLM server (no key); optionally `VLM_MODELS` and `VLM_API_URL` for AIHubMix. Then restart the backend. Preserve existing entries when editing; do not overwrite this file with `.env.example` if it already exists. The key-presence indicator does not test credentials or authorize an API call. No real model calls are made by the regression tests.
 
 ## Validation commands
 
@@ -123,7 +123,7 @@ With the backend running, regenerate shared request/response types using `npm ru
 - **Verified with real MP4:** indexing both pilot files, browser playback/seek/step, frame extraction and cache reuse. The full annotation/import/delete flow is also verified with a generated test video.
 - **VRS → MP4:** checked with a real 21 s Gen 2 profile8 recording: video timing matches DEVICE_TIME, audio, resolution, and gaze and hand overlays drawn on the right places, and the MP4 plays and appears in Data Library. A simulated provider test checks frame timing, audio placement, scaling and overlay pixels. Long recordings have not been timed; encoding has a one-hour limit. OptiTrack synchronization and other sensors are not implemented.
 - The built-in dressing labels are provisional. Saved drafts use `dressing-v1`; immutable evaluation snapshots belong to the later Evaluation module.
-- Data Library processing stays local. Starting VLM Run sends its selected frames to the configured API endpoint; it reads AIHUBMIX_API_KEY or OPENROUTER_API_KEY rather than a Gateway key. There is no multiuser authentication; keep the service bound to loopback.
+- Data Library processing stays local. Starting VLM Run sends its selected frames to the configured API endpoint; it uses the selected channel’s key (`AIHUBMIX_API_KEY`, `AI_GATEWAY_API_KEY` or `OPENROUTER_API_KEY`; the self-hosted server needs none) with no cross-channel fallback. Vercel includes `alibaba/qwen3.8-27b`; run history records the channel and actual model ID. There is no multiuser authentication; keep the service bound to loopback.
 - MP4 whole-video extraction uses a one-hour subprocess limit; metadata and playback proxy operations retain the five-minute limit. Two jobs can run concurrently. Batch model sampling belongs to VLM Tasks.
 
 ## Whole-video frame cache contract (2026-11-24)
@@ -134,3 +134,9 @@ With the backend running, regenerate shared request/response types using `npm ru
 - `set_id` depends on source hash, RGB stream, time basis, mode, interval, width and extractor version. Partial sets stay in a `.pending` directory and are published atomically only after validation. Incomplete cached sets are rebuilt. Progress is persisted in SQLite via migration 003.
 - Legacy target-centered caches remain on disk and remain readable through the API, but the new Frames & QC screen lists full-video sets only. Their old sample-group meaning is not reinterpreted.
 - Preparing every 0.1-second frame is distinct from running the VLM at every 0.1 seconds. Quick test will select one full-video set and a test target/context; Tests can select multiple sets with a shared prediction sampling rule. Those model controls belong to their later modules.
+
+## Batch VLM tasks
+
+`POST /api/vlm/batches` validates all selected MP4 assets and the selected API key before submission. It fixes the prompt version and saves the task manifest under `workspace/vlm_batches/`. Each child uses `services.submit_job` and the existing two-worker queue; the batch ID is retained in the saved run settings. `GET /api/vlm/batches`, `GET /api/vlm/batches/{id}` and the optional `asset_id` list filter expose aggregate and child progress. Results stay in the standard VLM history. Failed submissions and inference errors are retained per child, and do not stop siblings. Existing startup recovery marks unfinished jobs interrupted, without automatically resending requests.
+
+The UI uses `/tasks/{batch_id}` for details, keeps polling while work is active, and shows batch links in each recording's VLM Run tab. Development tests use synthetic MP4s and mocked inference; no real API requests are made.

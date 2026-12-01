@@ -30,6 +30,8 @@ from .storage import ROOT, WORK, atomic_json, read_json
 load_dotenv(ROOT / ".env.local", override=True)
 API_URL = os.environ.get("VLM_API_URL", "https://aihubmix.com/v1/chat/completions")
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+GATEWAY_URL = "https://ai-gateway.vercel.sh/v1/chat/completions"
+GATEWAY_MODELS = ("alibaba/qwen3.8-27b",)
 LABELS = prompts.LABELS
 FRAME_CACHE_WIDTH = 1280  # Same cache the Frames & QC tab generates.
 COARSE_MAX_FRAMES = 60
@@ -74,8 +76,8 @@ def listed(name):
 
 
 def models():
-    """Models offered in the UI: `VLM_MODELS` (AIHubMix) then `OPENROUTER_MODELS` in
-    .env.local, comma-separated, first is default.
+    """Models offered in the UI: `VLM_MODELS` (AIHubMix), `OPENROUTER_MODELS`, then
+    `SELF_HOSTED_MODELS` in .env.local, comma-separated, first is default.
 
     Keep each list in line with its key's model scope in the provider console; the API does
     not report that scope.
@@ -87,31 +89,90 @@ def models():
     ) or ["qwen3-vl-plus"]
 
 
-def endpoint(model):
-    """(url, key, required variable) of the provider serving `model`: a self-hosted vLLM server
-    (no key) for `SELF_HOSTED_MODELS`, else AIHubMix unless OpenRouter-only."""
+def model_route(model):
+    """Provider serving `model`: Vercel for `vercel:` ids, a self-hosted vLLM server (no key)
+    for `SELF_HOSTED_MODELS`, OpenRouter for models only in `OPENROUTER_MODELS`, else AIHubMix.
+    `reasoning`: whether the provider honours the Reasoning setting."""
+    if model.startswith("vercel:"):
+        slug = model.removeprefix("vercel:")
+        if slug not in GATEWAY_MODELS:
+            raise ValueError("Model is not in the Vercel AI Gateway model list.")
+        return {
+            "provider": "vercel",
+            "provider_name": "Vercel AI Gateway",
+            "model": slug,
+            "api_url": GATEWAY_URL,
+            "key_env": "AI_GATEWAY_API_KEY",
+            "reasoning": False,
+        }
+    if model not in models():
+        raise ValueError(
+            "Model is not in VLM_MODELS, OPENROUTER_MODELS or SELF_HOSTED_MODELS. "
+            "Add it to .env.local and restart."
+        )
     if model in listed("SELF_HOSTED_MODELS"):
-        return os.environ.get("SELF_HOSTED_API_URL", ""), "", "SELF_HOSTED_API_URL"
+        return {
+            "provider": "self_hosted",
+            "provider_name": "Self-hosted vLLM",
+            "model": model,
+            "api_url": os.environ.get("SELF_HOSTED_API_URL", ""),
+            "key_env": "SELF_HOSTED_API_URL",
+            "reasoning": True,
+        }
     if model in listed("OPENROUTER_MODELS") and model not in listed("VLM_MODELS"):
-        return OPENROUTER_URL, openrouter_key(), "OPENROUTER_API_KEY"
-    return API_URL, api_key(), "AIHUBMIX_API_KEY"
+        return {
+            "provider": "openrouter",
+            "provider_name": "OpenRouter",
+            "model": model,
+            "api_url": OPENROUTER_URL,
+            "key_env": "OPENROUTER_API_KEY",
+            "reasoning": True,
+        }
+    return {
+        "provider": "aihubmix",
+        "provider_name": "AIHubMix",
+        "model": model,
+        "api_url": API_URL,
+        "key_env": "AIHUBMIX_API_KEY",
+        "reasoning": False,
+    }
 
 
-def require_key(model):
-    url, key, name = endpoint(model)
-    if not (url if name == "SELF_HOSTED_API_URL" else key):
-        raise ValueError(f"{name} is not set. Add it to .env.local and restart.")
+def route_key(route):
+    return {
+        "aihubmix": api_key,
+        "openrouter": openrouter_key,
+        "vercel": lambda: os.environ.get("AI_GATEWAY_API_KEY", ""),
+    }.get(route["provider"], lambda: "")()
+
+
+def route_ready(route):
+    """The self-hosted server needs only its URL; every other provider needs its key."""
+    return bool(route["api_url"] if route["provider"] == "self_hosted" else route_key(route))
+
+
+def require_route(model):
+    route = model_route(model)
+    if not route_ready(route):
+        raise ValueError(f"{route['key_env']} is not set. Add it to .env.local and restart.")
+    return route
+
+
+def model_options():
+    options = []
+    for model in [*models(), *("vercel:" + slug for slug in GATEWAY_MODELS)]:
+        route = model_route(model)
+        options.append({"id": model, **route, "configured": route_ready(route)})
+    return options
 
 
 def config():
-    configured = bool(api_key() or openrouter_key() or os.environ.get("SELF_HOSTED_API_URL"))
-    all_models = models()
+    options = model_options()
     return {
-        "configured": configured,
+        "configured": any(option["configured"] for option in options),
         "api_url": API_URL,
-        "models": all_models,
-        "openrouter_models": [m for m in all_models if endpoint(m)[0] == OPENROUTER_URL],
-        "self_hosted_models": [m for m in all_models if m in listed("SELF_HOSTED_MODELS")],
+        "models": models(),
+        "model_options": options,
     }
 
 
@@ -179,17 +240,21 @@ def _reasoning_payload(reasoning):
 
 def call(model, content, retries=3, reasoning="off"):
     """Return the model's text, or raise after `retries` failed requests."""
+    try:
+        route = require_route(model)
+    except ValueError as failure:
+        raise RuntimeError(str(failure)) from failure
+    key = route_key(route)
     body = {
-        "model": model,
+        "model": route["model"],
         "temperature": 0,
         "response_format": {"type": "json_object"},
         "messages": [{"role": "user", "content": content}],
     }
-    url, key, name = endpoint(model)
     reasoning_cfg, max_tokens = _reasoning_payload(reasoning)
-    if url == OPENROUTER_URL:
+    if route["provider"] == "openrouter":
         body["reasoning"] = reasoning_cfg
-    elif name == "SELF_HOSTED_API_URL":
+    elif route["provider"] == "self_hosted":
         # vLLM has no effort setting: the Qwen chat template switches thinking on or off and
         # the effort only sets the token budget.
         body["chat_template_kwargs"] = {"enable_thinking": max_tokens is not None}
@@ -201,7 +266,7 @@ def call(model, content, retries=3, reasoning="off"):
         body["temperature"] = 0.6
         body["top_p"] = 0.95
     request = urllib.request.Request(
-        url,
+        route["api_url"],
         data=json.dumps(body).encode(),
         headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
     )
@@ -224,7 +289,10 @@ def call(model, content, retries=3, reasoning="off"):
             raise
         except urllib.error.HTTPError as failure:
             # Keep the provider's message, never the request headers.
-            error = f"HTTP {failure.code}: {failure.read().decode(errors='replace')[:300]}"
+            detail = failure.read().decode(errors="replace")
+            if key:
+                detail = detail.replace(key, "[redacted]")
+            error = f"HTTP {failure.code}: {detail[:300]}"
             if failure.code in {400, 401, 403, 404}:
                 break
         except Exception as failure:
@@ -424,7 +492,10 @@ def merge(windows):
     return segments
 
 
-def save_run(asset, group, mode, settings, garment, prompt, started, counts, status, error, windows):
+def save_run(
+    asset, group, mode, settings, garment, prompt, started, counts, status, error, windows
+):
+    route = model_route(settings["model"])
     run_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:6]
     result = {
         "id": run_id,
@@ -433,8 +504,14 @@ def save_run(asset, group, mode, settings, garment, prompt, started, counts, sta
         "frame_set_id": group["id"],
         "created_at": datetime.now(UTC).isoformat(),
         "mode": mode,
-        "api_url": endpoint(settings["model"])[0],
-        "settings": {**settings, "garment": garment},
+        "api_url": route["api_url"],
+        "provider": route["provider"],
+        "settings": {
+            **settings,
+            "model": route["model"],
+            "provider": route["provider"],
+            "garment": garment,
+        },
         "prompt_id": prompt["id"],
         "prompt_hash": prompt["hash"],
         # The wording itself, so the run stays readable even if prompts/ changes.
@@ -510,9 +587,7 @@ def run_two_stage(
     )
     _check_cancel(cancel_event)
     if s1_status != "valid":
-        counts = {
-            s: int(s == s1_status) for s in ("valid", "invalid_output", "request_failed")
-        }
+        counts = {s: int(s == s1_status) for s in ("valid", "invalid_output", "request_failed")}
         window = {
             "start_ms": 0,
             "end_ms": total_end_ms,
@@ -687,9 +762,7 @@ def run_two_stage(
             incoming = refined[i - 1]
             win_status = incoming["status"]
             reason = (
-                f"{incoming['reason']} · {seg['reason']}"
-                if incoming["reason"]
-                else seg["reason"]
+                f"{incoming['reason']} · {seg['reason']}" if incoming["reason"] else seg["reason"]
             )
             error = incoming["error"]
             raw = incoming["raw"]
@@ -731,7 +804,7 @@ def run_two_stage(
 
 def run(asset, settings, progress=lambda *_: None, cancel_event=None):
     _check_cancel(cancel_event)
-    require_key(settings["model"])
+    require_route(settings["model"])
     garment = settings["garment"] or asset["study"].get("garment")
     if garment not in {"shirt", "jacket"}:
         raise ValueError("Choose the garment, or set it in Metadata.")
@@ -850,7 +923,19 @@ def summary(value):
         "mode": value.get("mode", value.get("settings", {}).get("mode", "slide")),
         "status": value.get("status", outcome(value["counts"])),
         "error": value.get("error"),
+        "provider": value.get("provider") or saved_provider(value.get("api_url", "")),
     }
+
+
+def saved_provider(api_url):
+    """Provider of a run saved before runs recorded it, from the endpoint it called."""
+    if api_url == GATEWAY_URL:
+        return "vercel"
+    if api_url == OPENROUTER_URL:
+        return "openrouter"
+    if not api_url or api_url == API_URL or "aihubmix.com" in api_url:
+        return "aihubmix"
+    return "self_hosted"
 
 
 def outcome(counts):

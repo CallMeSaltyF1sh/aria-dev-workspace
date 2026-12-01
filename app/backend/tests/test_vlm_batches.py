@@ -1,0 +1,101 @@
+import shutil
+import time
+
+from sqlalchemy import select, update
+
+from devworkspace import vlm
+from devworkspace.storage import WORK, engine, jobs
+
+
+def finished(client, batch_id):
+    for _ in range(250):
+        value = client.get("/api/vlm/batches/" + batch_id).json()
+        if value["status"] not in {"queued", "running"}:
+            return value
+        time.sleep(0.03)
+    raise AssertionError("Batch did not finish")
+
+
+def test_batch_creates_linked_runs_and_freezes_prompt(client, video, monkeypatch):
+    shutil.copy(video, video.with_name("second.mp4"))
+    assets = client.post("/api/scan").json()["assets"]
+    monkeypatch.setattr(vlm, "api_key", lambda: "test")
+    monkeypatch.setattr(vlm, "call", lambda *_: '{"label":"P1","reason":"Garment visible"}')
+    body = {
+        "name": "Pilot comparison",
+        "assets": [
+            {"asset_id": asset["id"], "garment": "shirt" if index else "jacket"}
+            for index, asset in enumerate(assets)
+        ],
+        "settings": {"model": "qwen3-vl-plus", "workers": 1},
+    }
+    response = client.post("/api/vlm/batches", json=body)
+    assert response.status_code == 200, response.text
+    batch = finished(client, response.json()["id"])
+    assert batch["status"] == "completed"
+    assert batch["completed"] == batch["total"] == 2
+    assert batch["settings"]["prompt_id"] == "v1"
+    for child in batch["children"]:
+        run = client.get(f"/api/assets/{child['asset_id']}/vlm/{child['run_id']}").json()
+        assert run["settings"]["batch_id"] == batch["id"]
+        assert run["settings"]["garment"] == child["garment"]
+        assert (
+            client.get("/api/vlm/batches", params={"asset_id": child["asset_id"]}).json()[0]["id"]
+            == batch["id"]
+        )
+    again = client.post("/api/vlm/batches", json=body).json()
+    second = finished(client, again["id"])
+    assert {c["job_id"] for c in batch["children"]}.isdisjoint(
+        c["job_id"] for c in second["children"]
+    )
+    assert len(client.get("/api/vlm/batches").json()) == 2
+
+
+def test_batch_validates_every_asset_before_submission(client, video, monkeypatch):
+    asset = client.post("/api/scan").json()["assets"][0]
+    monkeypatch.setattr(vlm, "api_key", lambda: "test")
+    item = {"asset_id": asset["id"], "garment": "shirt"}
+    body = {"assets": [item, item], "settings": {}}
+    assert client.post("/api/vlm/batches", json=body).status_code == 400
+    body["assets"][1] = {"asset_id": "missing", "garment": "jacket"}
+    assert client.post("/api/vlm/batches", json=body).status_code == 404
+    with engine.connect() as connection:
+        assert not connection.execute(select(jobs)).all()
+    assert not list((WORK / "vlm_batches").glob("*.json"))
+    assert client.post("/api/vlm/batches", json={"assets": [], "settings": {}}).status_code == 422
+
+
+def test_batch_failure_does_not_hide_other_results(client, video, monkeypatch):
+    from devworkspace import services
+
+    shutil.copy(video, video.with_name("second.mp4"))
+    assets = client.post("/api/scan").json()["assets"]
+    monkeypatch.setattr(vlm, "api_key", lambda: "test")
+    original = services.submit_job
+
+    def submit(asset_id, *args, **kwargs):
+        if asset_id == assets[0]["id"]:
+            raise ValueError("Source no longer available")
+        return original(asset_id, *args, **kwargs)
+
+    monkeypatch.setattr(services, "submit_job", submit)
+    monkeypatch.setattr(vlm, "call", lambda *_: '{"label":"P0","reason":"No garment"}')
+    response = client.post(
+        "/api/vlm/batches",
+        json={
+            "assets": [{"asset_id": asset["id"], "garment": "shirt"} for asset in assets],
+            "settings": {"workers": 1},
+        },
+    )
+    batch = finished(client, response.json()["id"])
+    assert batch["status"] == "partially_completed"
+    assert batch["children"][0]["error"] == "Source no longer available"
+    assert batch["children"][1]["run_id"]
+    job_id = batch["children"][1]["job_id"]
+    with engine.begin() as connection:
+        connection.execute(
+            update(jobs).where(jobs.c.id == job_id).values(status="interrupted", result=None)
+        )
+    interrupted = client.get("/api/vlm/batches/" + batch["id"]).json()
+    assert interrupted["status"] == "interrupted"
+    assert interrupted["children"][1]["run_id"] is None
