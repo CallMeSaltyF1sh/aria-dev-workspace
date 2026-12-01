@@ -385,7 +385,16 @@
   max-width: min(720px, calc(100vw - 32px));
 }
 .comparisonMenu [role='menuitemcheckbox'] {
-  align-items: flex-start;
+  align-items: center;
+}
+.comparisonName {
+  flex: 1;
+  min-width: 0;
+}
+.comparisonStatus {
+  flex: 0 0 auto;
+  margin-left: auto;
+  white-space: nowrap;
 }
 .comparisonIndicator {
   width: 16px;

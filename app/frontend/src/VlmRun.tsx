@@ -708,7 +708,12 @@ function RunResult({
                             <IconCheck size={14} />
                           </Menu.ItemIndicator>
                         </span>
-                        <span>{comparisonLabel(item)}</span>
+                        <span className={styles.comparisonName}>
+                          {comparisonLabel(item)}
+                        </span>
+                        <span className={`badge ${styles.comparisonStatus}`}>
+                          {(item.status || 'completed').replaceAll('_', ' ')}
+                        </span>
                       </Menu.CheckboxItem>
                     ))}
                   </Menu.Content>
