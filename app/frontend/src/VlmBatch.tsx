@@ -158,6 +158,13 @@ function NewBatch({ onClose }: { onClose: () => void }) {
     !asset.missing &&
     asset.path.toLowerCase().endsWith('.mp4') &&
     asset.info.status !== 'error'
+  const visibleEligible = assets.filter(eligible)
+  const visibleSelected = visibleEligible.filter(
+    (asset) => asset.id in selected,
+  ).length
+  const allVisibleSelected =
+    visibleEligible.length > 0 && visibleSelected === visibleEligible.length
+  const partlySelected = visibleSelected > 0 && !allVisibleSelected
   const field = <K extends keyof VlmSettings>(key: K, value: VlmSettings[K]) =>
     setSettings((current) => ({ ...current, [key]: value }))
   const submit = async (e: React.FormEvent) => {
@@ -315,6 +322,33 @@ function NewBatch({ onClose }: { onClose: () => void }) {
           />
         </div>
         <div className={styles.assets}>
+          <div className={styles.asset}>
+            <label className="check">
+              <input
+                type="checkbox"
+                aria-label="Select all recordings"
+                aria-checked={partlySelected ? 'mixed' : allVisibleSelected}
+                ref={(element) => {
+                  if (element) element.indeterminate = partlySelected
+                }}
+                checked={allVisibleSelected}
+                disabled={busy || !visibleEligible.length}
+                onChange={(event) => {
+                  const checked = event.target.checked
+                  setSelected((current) => {
+                    const next = { ...current }
+                    visibleEligible.forEach((asset) => {
+                      if (checked)
+                        next[asset.id] ??= String(asset.study.garment || '')
+                      else delete next[asset.id]
+                    })
+                    return next
+                  })
+                }}
+              />
+              {search ? 'Select all filtered' : 'Select all'}
+            </label>
+          </div>
           {assets.map((asset) => (
             <div key={asset.id} className={styles.asset}>
               <label className="check">
