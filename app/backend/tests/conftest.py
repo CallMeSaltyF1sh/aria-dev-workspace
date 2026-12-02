@@ -32,6 +32,7 @@ def client():
                 path.unlink()
         for name in ("annotations", "frames", "exports", "vlm_batches"):
             shutil.rmtree(WORK / name, ignore_errors=True)
+        (WORK / "folders.json").unlink(missing_ok=True)
         shutil.rmtree(PROMPTS, ignore_errors=True)
         shutil.copytree(REPO_PROMPTS, PROMPTS)
         yield instance

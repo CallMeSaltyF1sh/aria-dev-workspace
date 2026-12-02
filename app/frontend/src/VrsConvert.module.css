@@ -215,3 +215,23 @@
   padding-top: 12px;
   border-top: 1px solid var(--line);
 }
+
+.destBox {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.pathRow {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.pathRow input {
+  flex: 1;
+  min-width: 0;
+}

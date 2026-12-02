@@ -6,6 +6,8 @@ onto the frames. MP4 time zero is the first RGB frame. The settings and source i
 recorded in workspace/exports/<name>/manifest.json.
 """
 
+import errno
+import hashlib
 import json
 import os
 import shutil
@@ -13,12 +15,29 @@ import time
 import uuid
 import wave
 from datetime import UTC, datetime
+from pathlib import Path
 
 import numpy as np
 from sqlalchemy import insert, select, update
 
 from . import media, services
-from .storage import DATA, LOCK, VRS, WORK, atomic_json, digest, engine, jobs, read_json
+from .storage import (
+    DATA,
+    LOCK,
+    VRS,
+    WORK,
+    atomic_json,
+    digest,
+    engine,
+    ensure_folder_mounted,
+    is_in_mounted_folders,
+    jobs,
+    list_folders,
+    normalize_folder_path,
+    read_json,
+    resolve_folder_for_path,
+    source_path,
+)
 
 EXPORT_VERSION = 3
 SIDES = ("left", "right")
@@ -57,21 +76,48 @@ def vrs_provider(path):
     return provider, streams[0]
 
 
-def vrs_path(name):
-    if "/" in name or "\\" in name or name.startswith(".") or not name.lower().endswith(".vrs"):
+def vrs_path(source: str) -> Path:
+    candidate = Path(source)
+    if candidate.is_absolute():
+        if (
+            any(part in {"..", "."} for part in candidate.parts)
+            or candidate.name.startswith(".")
+            or not candidate.name.lower().endswith(".vrs")
+        ):
+            raise ValueError("Choose a valid .vrs file.")
+        if candidate.is_symlink() or not candidate.is_file():
+            raise FileNotFoundError("VRS file not found. Rescan to refresh.")
+        resolved = candidate.resolve()
+        if not (is_in_mounted_folders(resolved) or resolved.is_relative_to(VRS)):
+            raise FileNotFoundError("VRS file is not inside a mounted folder.")
+        return resolved
+    if "/" in source or "\\" in source or source.startswith(".") or not source.lower().endswith(".vrs"):
         raise ValueError("Choose a .vrs file directly inside vrs/.")
-    path = VRS / name
+    path = VRS / source
     if path.is_symlink() or not path.is_file():
         raise FileNotFoundError("VRS file not found in vrs/. Rescan the list.")
-    return path
+    return path.resolve()
 
 
-def mp4_name(name):
+def mp4_name(name: str) -> str:
     return name[: -len(".vrs")] + ".mp4"
 
 
-def export_folder(name):
-    return WORK / "exports" / name[: -len(".vrs")]
+def export_folder(path: Path) -> Path:
+    resolved = path.resolve()
+    if resolved.parent == VRS.resolve():
+        return WORK / "exports" / resolved.stem
+    suffix = hashlib.sha256(str(resolved).encode()).hexdigest()[:8]
+    return WORK / "exports" / f"{resolved.stem}_{suffix}"
+
+
+def resolve_output_dir(output_dir: str | None) -> Path:
+    if not output_dir or not output_dir.strip():
+        return DATA
+    resolved = normalize_folder_path(output_dir)
+    if resolved.exists() and not resolved.is_dir():
+        raise ValueError(f"Output path is not a folder: {resolved}")
+    return resolved
 
 
 def stream(provider, label):
@@ -228,11 +274,31 @@ def video(provider, rgb, stamps, folder, audio, settings, progress):
     return output, size
 
 
-def convert(name, settings, progress=lambda *_: None):
+def _move_to_target(src: Path, dst: Path) -> None:
+    """Move src to dst safely across filesystems (including ExFAT external drives)."""
+    try:
+        os.replace(src, dst)
+        return
+    except OSError as error:
+        if error.errno != errno.EXDEV:
+            raise
+    staging = dst.parent / f".{uuid.uuid4().hex}.pending"
+    try:
+        shutil.copyfile(src, staging)
+        os.replace(staging, dst)
+    finally:
+        staging.unlink(missing_ok=True)
+    src.unlink(missing_ok=True)
+
+
+def convert(source, settings, progress=lambda *_: None, output_dir=None):
     from projectaria_tools.core.sensor_data import TimeDomain
 
-    path = vrs_path(name)
-    target = DATA / mp4_name(name)
+    path = vrs_path(source)
+    out_dir = resolve_output_dir(output_dir if output_dir is not None else settings.get("output_dir"))
+    clean_settings = {k: v for k, v in settings.items() if k != "output_dir"}
+    out_dir.mkdir(parents=True, exist_ok=True)
+    target = out_dir / mp4_name(path.name)
     source_hash = digest(path)
     temporary = WORK / "exports" / f".{uuid.uuid4()}.pending"
     temporary.mkdir(parents=True)
@@ -243,12 +309,12 @@ def convert(name, settings, progress=lambda *_: None):
             raise ValueError("The RGB stream needs at least two frames.")
         rgb0, duration_ms = stamps[0], (stamps[-1] - stamps[0]) / 1e6
         details, wav = {}, None
-        if settings["audio"]:
+        if clean_settings["audio"]:
             progress(0, 0, "audio")
             wav = temporary / "audio.wav"
             details["audio"] = audio_wav(provider, rgb0, duration_ms, wav)
             details["audio"]["gain_db"] = GAIN_DB
-        output, size = video(provider, rgb, stamps, temporary, wav, settings, progress)
+        output, size = video(provider, rgb, stamps, temporary, wav, clean_settings, progress)
         details["width"], details["height"] = size
         if wav:
             wav.unlink()
@@ -256,47 +322,56 @@ def convert(name, settings, progress=lambda *_: None):
         if digest(path) != source_hash:
             raise ValueError("The VRS changed during conversion; nothing was saved.")
         manifest = {
-            "source": name,
+            "source": path.name,
+            "source_path": str(path),
             "source_hash": source_hash,
             "created_at": datetime.now(UTC).isoformat(),
-            "settings": settings,
+            "settings": clean_settings,
             "time_basis": "DEVICE_TIME",
             "time_zero_device_ns": rgb0,
             "duration_ms": duration_ms,
             "mp4": target.name,
+            "mp4_path": str(target),
             "details": details,
             "export_version": EXPORT_VERSION,
         }
         atomic_json(temporary / "manifest.json", manifest)
         with LOCK:
             if target.exists():
-                raise RuntimeError(f"data/{target.name} appeared during conversion.")
-            os.replace(output, target)
-            destination = export_folder(name)
+                raise RuntimeError(f"{target} appeared during conversion.")
+            _move_to_target(output, target)
+            destination = export_folder(path)
             shutil.rmtree(destination, ignore_errors=True)
             temporary.replace(destination)
+        ensure_folder_mounted(out_dir)
         services.scan()
         return manifest
     finally:
         shutil.rmtree(temporary, ignore_errors=True)
 
 
-def key(name):
-    return "vrs:" + name
+def key(path: Path) -> str:
+    resolved = path.resolve()
+    if resolved.parent == VRS.resolve():
+        return "vrs:" + resolved.name
+    return "vrs:" + str(resolved)
 
 
-def submit(name, settings):
-    vrs_path(name)
+def submit(source, settings):
+    path = vrs_path(source)
+    out_dir = resolve_output_dir(settings.get("output_dir"))
+    target = out_dir / mp4_name(path.name)
+    job_asset_key = key(path)
     with LOCK, engine.begin() as connection:
-        if (DATA / mp4_name(name)).exists():
+        if target.exists():
             raise RuntimeError(
-                f"data/{mp4_name(name)} already exists. Delete or rename it in Data Library "
-                "to convert again."
+                f"{target.name} already exists in {out_dir}. Choose another output folder or "
+                "rename/remove the existing MP4 to convert again."
             )
         active = (
             connection.execute(
                 select(jobs).where(
-                    jobs.c.asset_id == key(name), jobs.c.status.in_(["queued", "running"])
+                    jobs.c.asset_id == job_asset_key, jobs.c.status.in_(["queued", "running"])
                 )
             )
             .mappings()
@@ -306,9 +381,9 @@ def submit(name, settings):
             return dict(active)
         job = {
             "id": str(uuid.uuid4()),
-            "asset_id": key(name),
+            "asset_id": job_asset_key,
             "kind": "vrs_convert",
-            "key": json.dumps([name, settings], sort_keys=True),
+            "key": json.dumps([str(path), settings], sort_keys=True),
             "status": "queued",
             "created_at": services.now(),
         }
@@ -329,7 +404,7 @@ def submit(name, settings):
     def work():
         try:
             save(status="running")
-            save(status="completed", result=convert(name, settings, progress))
+            save(status="completed", result=convert(str(path), settings, progress))
         except Exception as error:
             save(status="failed", error=str(error))
 
@@ -338,7 +413,15 @@ def submit(name, settings):
 
 
 def listing():
-    by_path = {a["path"]: a for a in services.list_assets() if not a["missing"]}
+    folders = list_folders()
+    by_resolved = {}
+    for asset in services.list_assets():
+        if asset["missing"]:
+            continue
+        try:
+            by_resolved[str(source_path(asset["path"]).resolve())] = asset
+        except ValueError:
+            continue
     with engine.connect() as connection:
         latest = {}
         for row in connection.execute(
@@ -346,22 +429,67 @@ def listing():
         ).mappings():
             latest[row["asset_id"]] = dict(row)
     found = []
-    for path in sorted(VRS.iterdir()):
-        if path.is_symlink() or not path.is_file() or path.suffix.lower() != ".vrs":
+    seen_realpaths: set[str] = set()
+    for folder in folders:
+        root = Path(folder["path"])
+        if not root.is_dir():
             continue
-        if path.name.startswith("."):
-            continue
-        mp4 = mp4_name(path.name)
-        manifest = export_folder(path.name) / "manifest.json"
-        found.append(
-            {
-                "name": path.name,
-                "size": path.stat().st_size,
-                "mp4": mp4,
-                "mp4_exists": (DATA / mp4).exists(),
-                "mp4_asset_id": by_path.get(mp4, {}).get("id"),
-                "export": read_json(manifest) if manifest.exists() else None,
-                "job": latest.get(key(path.name)),
-            }
-        )
+        root_resolved = root.resolve()
+        for directory, subdirs, filenames in os.walk(root_resolved, followlinks=False):
+            subdirs[:] = sorted(
+                name
+                for name in subdirs
+                if not name.startswith(".")
+                and not os.path.join(directory, name).endswith(".pending")
+                and not Path(directory, name).is_symlink()
+            )
+            for name in sorted(filenames):
+                if name.startswith(".") or not name.lower().endswith(".vrs"):
+                    continue
+                candidate = Path(directory, name)
+                if candidate.is_symlink() or not candidate.is_file():
+                    continue
+                resolved = candidate.resolve()
+                if not resolved.is_relative_to(root_resolved):
+                    continue
+                real_key = str(resolved)
+                if real_key in seen_realpaths:
+                    continue
+                seen_realpaths.add(real_key)
+                mp4 = mp4_name(resolved.name)
+                manifest_path = export_folder(resolved) / "manifest.json"
+                export_data = read_json(manifest_path) if manifest_path.exists() else None
+                if export_data and export_data.get("mp4_path"):
+                    expected_mp4 = Path(export_data["mp4_path"])
+                elif export_data and export_data.get("mp4"):
+                    expected_mp4 = DATA / export_data["mp4"]
+                elif (resolved.parent / mp4).exists():
+                    expected_mp4 = resolved.parent / mp4
+                else:
+                    expected_mp4 = DATA / mp4
+                mp4_exists = expected_mp4.exists()
+                matched_asset = (
+                    by_resolved.get(str(expected_mp4.resolve())) if mp4_exists else None
+                )
+                owner = resolve_folder_for_path(resolved, folders)
+                rel = (
+                    resolved.relative_to(Path(owner["path"]).resolve()).as_posix()
+                    if owner
+                    else resolved.name
+                )
+                found.append(
+                    {
+                        "name": resolved.name,
+                        "path": str(resolved),
+                        "folder_id": owner["id"] if owner else None,
+                        "relative_path": rel,
+                        "size": resolved.stat().st_size,
+                        "mp4": mp4,
+                        "mp4_path": str(expected_mp4),
+                        "mp4_exists": mp4_exists,
+                        "mp4_asset_id": matched_asset["id"] if matched_asset else None,
+                        "export": export_data,
+                        "job": latest.get(key(resolved)),
+                    }
+                )
     return found

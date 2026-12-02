@@ -3,17 +3,35 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import {
-  IconArrowUpRight,
   IconChevronRight,
   IconDots,
+  IconFolder,
+  IconFolderOff,
+  IconFolderPlus,
   IconPlus,
   IconRefresh,
 } from '@tabler/icons-react'
-import { api, time, type Deletion, type Library, type VrsFile } from './api'
+import {
+  api,
+  time,
+  type Asset,
+  type Deletion,
+  type Folder,
+  type Library,
+  type VrsFile,
+} from './api'
 import { Modal } from './components'
 import { AnnotationExport } from './AnnotationExport'
 import { AnnotationImport } from './AnnotationImport'
-import { filterAssets } from './libraryFilters'
+import { filterAssets, filterVrsFiles } from './libraryFilters'
+import {
+  VrsConvertModal,
+  megabytes,
+  vrsConvertible,
+  vrsKey,
+  vrsRunning,
+  vrsStatus,
+} from './VrsConvert'
 import styles from './Library.module.css'
 
 export function LibraryPage({
@@ -26,27 +44,27 @@ export function LibraryPage({
   const [params, setParams] = useSearchParams()
   const update = (key: string, value: string) =>
     setParams((previous) => {
-      previous.set(key, value)
+      if (value) previous.set(key, value)
+      else previous.delete(key)
       return previous
     })
   const [busy, setBusy] = useState(false)
+  const [picking, setPicking] = useState(false)
   const [error, setError] = useState('')
-  const [selected, setSelected] = useState<string[]>([])
-  const [dialog, setDialog] = useState<{
-    kind: 'folder' | 'rename' | 'import'
-    path?: string
-  } | null>(null)
-  const [name, setName] = useState('')
-  const [destination, setDestination] = useState('')
-  const [deletion, setDeletion] = useState<
-    (Deletion & { ids: string[]; directory?: string }) | null
+  const [dialog, setDialog] = useState<
+    | { kind: 'add' }
+    | { kind: 'rename'; folder: Folder }
+    | { kind: 'remove'; folder: Folder }
+    | null
   >(null)
-  const [confirmed, setConfirmed] = useState(false)
-  const [files, setFiles] = useState<File[]>([])
-  const [keepDuplicate, setKeepDuplicate] = useState(false)
-  const [skipExisting, setSkipExisting] = useState(false)
+  const [folderPath, setFolderPath] = useState('')
+  const [folderName, setFolderName] = useState('')
+  const [vrsTargets, setVrsTargets] = useState<VrsFile[] | null>(null)
+  const [selectedVrs, setSelectedVrs] = useState<string[]>([])
+  const [removeRecord, setRemoveRecord] = useState<
+    (Deletion & { asset: Asset }) | null
+  >(null)
   const navigate = useNavigate()
-  const fileInput = useRef<HTMLInputElement>(null)
   const client = useQueryClient()
   const firstScan = useRef(false)
   useEffect(() => {
@@ -55,54 +73,123 @@ export function LibraryPage({
       void scan()
     }
   }, [scan])
-  const directory = params.get('folder') || ''
-  const visible = filterAssets(library.assets, params)
+
   const vrs = useQuery({
     queryKey: ['vrs'],
     queryFn: () => api<VrsFile[]>('/vrs'),
     staleTime: 5000,
+    refetchInterval: (q) =>
+      q.state.data?.some((f) => vrsRunning(f.job)) ? 1500 : false,
   })
-  const vrsBusy =
-    vrs.data?.some((file) =>
-      ['queued', 'running'].includes(file.job?.status || ''),
-    ) ?? false
-  const vrsWaiting = vrs.data?.filter((file) => !file.mp4_exists).length ?? 0
-  const vrsTotal = vrs.data?.length ?? 0
-  const vrsTooltip = vrsBusy
-    ? 'Converting VRS to MP4 — Open VRS → MP4'
-    : vrsWaiting > 0
-      ? `${vrsTotal} in vrs/ (${vrsWaiting} waiting for MP4) — Open VRS → MP4`
-      : `${vrsTotal} in vrs/ — Open VRS → MP4`
-  const hasLegacyFormats =
-    Boolean(params.get('format')) ||
-    library.assets.some((a) => !a.path.toLowerCase().endsWith('.mp4'))
+  const converting = vrs.data?.filter((f) => vrsRunning(f.job)).length || 0
+  useEffect(() => {
+    if (!converting) void client.invalidateQueries({ queryKey: ['library'] })
+  }, [converting, client])
+
+  const folders = library.folders ?? []
+  const folderById = Object.fromEntries(folders.map((f) => [f.id, f]))
+  const selectedFolderId = params.get('folder') || ''
+  const selectedFolder = selectedFolderId
+    ? folderById[selectedFolderId]
+    : undefined
+  const vrsFiles = vrs.data ?? []
+
+  const visibleMp4 = filterAssets(library.assets, params)
+  const visibleVrs = filterVrsFiles(vrsFiles, params)
+  const convertibleVrs = visibleVrs.filter(vrsConvertible)
+  const selectedVrsFiles = convertibleVrs.filter((f) =>
+    selectedVrs.includes(vrsKey(f)),
+  )
+  const allVrsSelected =
+    convertibleVrs.length > 0 &&
+    selectedVrsFiles.length === convertibleVrs.length
+  const showVrsCheckboxes = convertibleVrs.length > 0
+  const totalVisible = visibleMp4.length + visibleVrs.length
+  const totalAll = library.assets.length + vrsFiles.length
+  const formatFilter = params.get('format') || ''
+
+  const countInFolder = (folderId: string) =>
+    library.assets.filter((a) => a.folder_id === folderId).length +
+    vrsFiles.filter((v) => v.folder_id === folderId).length
+
   const run = async (action: () => Promise<void>) => {
     setBusy(true)
     setError('')
     try {
       await action()
-    } catch (error) {
-      setError((error as Error).message)
+    } catch (err) {
+      setError((err as Error).message)
     } finally {
       setBusy(false)
     }
   }
-  const refresh = async () => {
-    client.setQueryData(['library'], await api<Library>('/library'))
+
+  const pickLocalFolder = async () => {
+    setPicking(true)
+    setError('')
+    try {
+      const picked = await api<{ path: string | null }>('/folders/pick', 'POST')
+      if (picked.path) {
+        setFolderPath(picked.path)
+        if (!folderName.trim()) {
+          const leaf = picked.path.split('/').filter(Boolean).at(-1) || ''
+          setFolderName(leaf)
+        }
+      }
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setPicking(false)
+    }
   }
-  const previewDelete = (ids: string[], directory?: string) =>
+
+  const openAddDialog = () => {
+    setFolderPath('')
+    setFolderName('')
+    setError('')
+    setDialog({ kind: 'add' })
+  }
+
+  const openRenameDialog = (folder: Folder) => {
+    setFolderName(folder.name)
+    setError('')
+    setDialog({ kind: 'rename', folder })
+  }
+
+  const openRemoveDialog = (folder: Folder) => {
+    setError('')
+    setDialog({ kind: 'remove', folder })
+  }
+
+  const previewRemoveMissing = (asset: Asset) =>
     run(async () => {
       const preview = await api<Deletion>('/deletion-preview', 'POST', {
-        ids,
-        directory,
+        ids: [asset.id],
       })
-      setDeletion({ ...preview, ids, directory })
-      setConfirmed(false)
+      setRemoveRecord({ ...preview, asset })
     })
-  const openFolder = (kind: 'folder' | 'rename', path?: string) => {
-    setName(kind === 'rename' ? path!.split('/').at(-1)! : '')
-    setDialog({ kind, path })
+
+  const mp4Subtitle = (asset: Asset) => {
+    const fileName = asset.path.split('/').at(-1) || asset.path
+    const rel = asset.display_path || fileName
+    const owner = asset.folder_id ? folderById[asset.folder_id] : undefined
+    if (!selectedFolderId && owner) {
+      return `${owner.name}/${rel}`
+    }
+    if (rel !== fileName) return rel
+    return ''
   }
+
+  const vrsSubtitle = (file: VrsFile) => {
+    const rel = file.relative_path || file.name
+    const owner = file.folder_id ? folderById[file.folder_id] : undefined
+    if (!selectedFolderId && owner) {
+      return `${owner.name}/${rel}`
+    }
+    if (rel !== file.name) return rel
+    return ''
+  }
+
   return (
     <>
       <div className="pageHead">
@@ -110,27 +197,25 @@ export function LibraryPage({
         <div className="actions">
           <AnnotationImport />
           <AnnotationExport />
-          <button disabled={busy} onClick={() => run(scan)}>
-            <IconRefresh size={16} />
-            Scan data/
-          </button>
           <button
-            className="primary"
-            onClick={() => {
-              setDestination(directory)
-              setFiles([])
-              setName('')
-              setKeepDuplicate(false)
-              setSkipExisting(false)
-              setDialog({ kind: 'import' })
-            }}
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                await scan()
+                await vrs.refetch()
+              })
+            }
           >
-            <IconPlus size={16} />
-            Add recordings
+            <IconRefresh size={16} />
+            Rescan
+          </button>
+          <button className="primary" onClick={openAddDialog}>
+            <IconFolderPlus size={16} />
+            Add folder
           </button>
         </div>
       </div>
-      {error && (
+      {error && !dialog && !removeRecord && (
         <p className="error" role="alert">
           {error}
         </p>
@@ -141,87 +226,111 @@ export function LibraryPage({
             <h2>Folders</h2>
             <button
               className="iconButton"
-              aria-label="New folder"
-              title={`New folder in data/${directory}`}
-              onClick={() => openFolder('folder')}
+              aria-label="Add folder"
+              title="Add custom folder path"
+              onClick={openAddDialog}
             >
               <IconPlus size={17} />
             </button>
           </div>
           <div className={styles.folderList}>
-            {library.directories.map((path) => (
-              <div key={path} className={styles.folder}>
+            <div className={styles.folder}>
+              <button
+                className={!selectedFolderId ? styles.chosen : ''}
+                onClick={() => update('folder', '')}
+                title="All mounted folders"
+              >
+                <span className={styles.folderLabel}>
+                  <span className={styles.folderName}>All folders</span>
+                </span>
+                <small>{totalAll}</small>
+              </button>
+            </div>
+            {folders.length > 0 && <div className={styles.folderDivider} />}
+            {folders.map((folder) => (
+              <div key={folder.id} className={styles.folder}>
                 <button
-                  style={{
-                    paddingLeft: 9 + (path ? path.split('/').length * 12 : 0),
-                  }}
-                  className={path === directory ? styles.chosen : ''}
-                  onClick={() => update('folder', path)}
-                  title={path ? `data/${path}` : 'data/'}
+                  className={
+                    folder.id === selectedFolderId ? styles.chosen : ''
+                  }
+                  onClick={() => update('folder', folder.id)}
+                  title={
+                    folder.exists
+                      ? folder.path
+                      : `${folder.path} (folder not found on disk)`
+                  }
                 >
-                  <span className={styles.folderName}>
-                    {path ? path.split('/').at(-1) : 'data/'}
+                  <span className={styles.folderLabel}>
+                    {folder.exists ? (
+                      <IconFolder size={14} className={styles.folderIcon} />
+                    ) : (
+                      <IconFolderOff
+                        size={14}
+                        className={styles.folderIconOffline}
+                      />
+                    )}
+                    <span className={styles.folderName}>{folder.name}</span>
                   </span>
-                  <small>
-                    {
-                      library.assets.filter(
-                        (a) => !path || a.path.startsWith(path + '/'),
-                      ).length
-                    }
-                  </small>
+                  <small>{countInFolder(folder.id)}</small>
                 </button>
-                {path && (
-                  <Menu.Root>
-                    <Menu.Trigger
-                      className="iconButton"
-                      aria-label={'Manage ' + path}
-                    >
-                      <IconDots size={16} />
-                    </Menu.Trigger>
-                    <Menu.Portal>
-                      <Menu.Content className="dropdown">
-                        <Menu.Item onSelect={() => openFolder('rename', path)}>
-                          Rename
-                        </Menu.Item>
-                        <Menu.Item
-                          onSelect={() => {
-                            void previewDelete([], path)
-                          }}
-                        >
-                          Delete folder
-                        </Menu.Item>
-                      </Menu.Content>
-                    </Menu.Portal>
-                  </Menu.Root>
-                )}
+                <Menu.Root>
+                  <Menu.Trigger
+                    className="iconButton"
+                    aria-label={'Manage ' + folder.name}
+                  >
+                    <IconDots size={16} />
+                  </Menu.Trigger>
+                  <Menu.Portal>
+                    <Menu.Content className="dropdown">
+                      <Menu.Item onSelect={() => openRenameDialog(folder)}>
+                        Rename label
+                      </Menu.Item>
+                      <Menu.Item onSelect={() => openRemoveDialog(folder)}>
+                        Remove from library
+                      </Menu.Item>
+                    </Menu.Content>
+                  </Menu.Portal>
+                </Menu.Root>
               </div>
             ))}
-            <div className={styles.folder}>
-              <Link className={styles.vrsPeer} to="/vrs" title={vrsTooltip}>
-                <span className={styles.vrsLabel}>
-                  <span className={styles.folderName}>vrs/</span>
-                  <IconArrowUpRight size={13} className={styles.vrsArrow} />
-                </span>
-                <small>
-                  {vrsBusy ? 'converting…' : vrs.isPending ? '…' : vrsTotal}
-                </small>
-              </Link>
-            </div>
           </div>
         </aside>
+
         <section className="card">
           <div className="cardHead">
-            <h2>
-              Recordings <span className="muted">/ {visible.length}</span>
-            </h2>
-            <button
-              className="danger"
-              disabled={!selected.length || busy}
-              onClick={() => previewDelete(selected)}
-            >
-              Delete selected ({selected.length})
-            </button>
+            <div className={styles.headTitle}>
+              <h2>
+                Recordings <span className="muted">/ {totalVisible}</span>
+              </h2>
+              {selectedFolder && (
+                <span
+                  className={`${styles.headPath} mono`}
+                  title={selectedFolder.path}
+                >
+                  {selectedFolder.path}
+                  {!selectedFolder.exists && ' (offline)'}
+                </span>
+              )}
+            </div>
+            {convertibleVrs.length > 0 && (
+              <button
+                className="primary"
+                onClick={() => {
+                  setError('')
+                  setVrsTargets(
+                    selectedVrsFiles.length > 0
+                      ? selectedVrsFiles
+                      : convertibleVrs,
+                  )
+                }}
+              >
+                {selectedVrsFiles.length > 0
+                  ? `Convert selected (${selectedVrsFiles.length})`
+                  : `Convert all (${convertibleVrs.length})`}
+              </button>
+            )}
           </div>
+
           <div className={styles.filters}>
             <input
               aria-label="Search recordings"
@@ -229,80 +338,83 @@ export function LibraryPage({
               value={params.get('q') || ''}
               onChange={(e) => update('q', e.target.value)}
             />
-            {hasLegacyFormats && (
-              <select
-                aria-label="Format"
-                value={params.get('format') || ''}
-                onChange={(e) => update('format', e.target.value)}
-              >
-                <option value="">All formats</option>
-                <option value=".mp4">MP4</option>
-                <option value=".vrs">VRS</option>
-              </select>
+            <select
+              aria-label="Format"
+              value={formatFilter}
+              onChange={(e) => update('format', e.target.value)}
+            >
+              <option value="">All formats</option>
+              <option value=".mp4">MP4</option>
+              <option value=".vrs">VRS</option>
+            </select>
+            {formatFilter !== '.vrs' && (
+              <>
+                <select
+                  aria-label="Media status"
+                  value={params.get('media') || ''}
+                  onChange={(e) => update('media', e.target.value)}
+                >
+                  <option value="">All media states</option>
+                  {['ready', 'error', 'missing'].map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Annotation status"
+                  value={params.get('annotation') || ''}
+                  onChange={(e) => update('annotation', e.target.value)}
+                >
+                  <option value="">All annotations</option>
+                  {['not_started', 'saved', 'source_changed'].map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Sort"
+                  value={params.get('sort') || ''}
+                  onChange={(e) => update('sort', e.target.value)}
+                >
+                  <option value="">Name</option>
+                  <option value="duration">Duration ↓</option>
+                </select>
+              </>
             )}
-            <select
-              aria-label="Media status"
-              value={params.get('media') || ''}
-              onChange={(e) => update('media', e.target.value)}
-            >
-              <option value="">All media states</option>
-              {['ready', 'error', 'missing'].map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-            <select
-              aria-label="Annotation status"
-              value={params.get('annotation') || ''}
-              onChange={(e) => update('annotation', e.target.value)}
-            >
-              <option value="">All annotations</option>
-              {['not_started', 'saved', 'source_changed'].map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-            <select
-              aria-label="Sort"
-              value={params.get('sort') || ''}
-              onChange={(e) => update('sort', e.target.value)}
-            >
-              <option value="">Name</option>
-              <option value="duration">Duration ↓</option>
-            </select>
           </div>
+
           <div className="tableScroll">
             <table>
               <thead>
                 <tr>
-                  <th>
-                    <input
-                      type="checkbox"
-                      aria-label="Select all visible"
-                      checked={
-                        visible.length > 0 &&
-                        visible.every((a) => selected.includes(a.id))
-                      }
-                      onChange={(e) =>
-                        setSelected(
-                          e.target.checked ? visible.map((a) => a.id) : [],
-                        )
-                      }
-                    />
-                  </th>
+                  {showVrsCheckboxes && (
+                    <th style={{ width: 28 }}>
+                      <input
+                        type="checkbox"
+                        aria-label="Select all unconverted VRS files"
+                        checked={allVrsSelected}
+                        onChange={(e) =>
+                          setSelectedVrs(
+                            e.target.checked ? convertibleVrs.map(vrsKey) : [],
+                          )
+                        }
+                      />
+                    </th>
+                  )}
                   <th>Recording</th>
                   <th>Format</th>
-                  <th>Duration</th>
-                  <th>Media</th>
+                  <th>Duration / Size</th>
+                  <th>Status</th>
                   <th>Annotation</th>
                   <th />
                 </tr>
               </thead>
               <tbody>
-                {visible.map((asset) => {
+                {visibleMp4.map((asset) => {
                   const url = '/data/' + asset.id + '?' + params.toString()
                   const navigation = {
-                    order: visible.map((a) => a.id),
+                    order: visibleMp4.map((a) => a.id),
                     returnTo: '/data?' + params.toString(),
                   }
+                  const sub = mp4Subtitle(asset)
                   return (
                     <tr
                       key={asset.id}
@@ -316,20 +428,7 @@ export function LibraryPage({
                           void navigate(url, { state: navigation })
                       }}
                     >
-                      <td>
-                        <input
-                          type="checkbox"
-                          aria-label={'Select ' + asset.path}
-                          checked={selected.includes(asset.id)}
-                          onChange={(e) =>
-                            setSelected(
-                              e.target.checked
-                                ? [...selected, asset.id]
-                                : selected.filter((id) => id !== asset.id),
-                            )
-                          }
-                        />
-                      </td>
+                      {showVrsCheckboxes && <td />}
                       <td>
                         <Link
                           className={styles.assetLink}
@@ -337,13 +436,11 @@ export function LibraryPage({
                           state={navigation}
                         >
                           {asset.path.split('/').at(-1)}
-                          <small className="muted">{asset.path}</small>
+                          {sub && <small className="muted">{sub}</small>}
                         </Link>
                       </td>
                       <td>
-                        <span className="badge">
-                          {asset.path.split('.').at(-1)?.toUpperCase()}
-                        </span>
+                        <span className="badge">MP4</span>
                       </td>
                       <td className="mono">
                         {asset.info.duration_ms
@@ -380,14 +477,92 @@ export function LibraryPage({
                         </span>
                       </td>
                       <td className={styles.assetAction}>
-                        <Link
-                          className={styles.openAsset}
-                          aria-label={'Open ' + asset.path}
-                          to={url}
-                          state={navigation}
+                        {asset.missing ? (
+                          <button
+                            className={styles.rowButton}
+                            disabled={busy}
+                            onClick={() => void previewRemoveMissing(asset)}
+                          >
+                            Remove record
+                          </button>
+                        ) : (
+                          <Link
+                            className={styles.openAsset}
+                            aria-label={'Open ' + asset.path}
+                            to={url}
+                            state={navigation}
+                          >
+                            <IconChevronRight size={18} />
+                          </Link>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+
+                {visibleVrs.map((file) => {
+                  const key = vrsKey(file)
+                  const canConvert = vrsConvertible(file)
+                  const sub = vrsSubtitle(file)
+                  const isRunning = vrsRunning(file.job)
+                  const isFailed =
+                    !isRunning &&
+                    !file.mp4_exists &&
+                    (file.job?.status === 'failed' ||
+                      file.job?.status === 'interrupted')
+                  return (
+                    <tr key={'vrs:' + key}>
+                      {showVrsCheckboxes && (
+                        <td>
+                          <input
+                            type="checkbox"
+                            aria-label={'Select ' + file.name}
+                            disabled={!canConvert}
+                            checked={canConvert && selectedVrs.includes(key)}
+                            onChange={(e) =>
+                              setSelectedVrs((prev) =>
+                                e.target.checked
+                                  ? [...new Set([...prev, key])]
+                                  : prev.filter((k) => k !== key),
+                              )
+                            }
+                          />
+                        </td>
+                      )}
+                      <td>
+                        <div className={styles.vrsName}>
+                          {file.name}
+                          {sub && <small className="muted">{sub}</small>}
+                        </div>
+                      </td>
+                      <td>
+                        <span className={`badge ${styles.badgeVrs}`}>VRS</span>
+                      </td>
+                      <td className="mono">{megabytes(file.size)}</td>
+                      <td>
+                        <span
+                          className={[
+                            'badge',
+                            file.mp4_exists && styles.badgeConverted,
+                            isFailed && styles.badgeError,
+                          ]
+                            .filter(Boolean)
+                            .join(' ')}
+                          title={file.job?.error || undefined}
                         >
-                          <IconChevronRight size={18} />
-                        </Link>
+                          {vrsStatus(file)}
+                        </span>
+                      </td>
+                      <td className="muted">—</td>
+                      <td className={styles.assetAction}>
+                        {file.mp4_asset_id && (
+                          <Link
+                            className={styles.rowButton}
+                            to={'/data/' + file.mp4_asset_id}
+                          >
+                            Open MP4 →
+                          </Link>
+                        )}
                       </td>
                     </tr>
                   )
@@ -395,285 +570,272 @@ export function LibraryPage({
               </tbody>
             </table>
           </div>
-          {!visible.length && (
+
+          {!totalVisible && (
             <div className="empty">
               <div>
-                {library.assets.length
+                {totalAll
                   ? 'No recordings match these filters.'
-                  : 'Add an MP4 recording to get started.'}
+                  : 'No MP4 or VRS recordings found. Add a local folder to get started.'}
               </div>
-              {!library.assets.length && (vrsBusy || vrsWaiting > 0) && (
-                <Link className={styles.emptyVrsLink} to="/vrs">
-                  {vrsBusy
-                    ? 'View VRS conversion progress →'
-                    : `Convert ${vrsWaiting} waiting file${vrsWaiting === 1 ? '' : 's'} in vrs/ →`}
-                </Link>
-              )}
             </div>
           )}
         </section>
       </div>
-      {dialog && (
+
+      {dialog?.kind === 'add' && (
         <Modal
-          title={
-            dialog.kind === 'import'
-              ? 'Add recordings'
-              : dialog.kind === 'folder'
-                ? 'New folder'
-                : 'Rename folder'
-          }
+          title="Add folder"
+          onClose={() => {
+            if (!busy && !picking) setDialog(null)
+          }}
+        >
+          <form
+            className={styles.modalForm}
+            onSubmit={(e) => {
+              e.preventDefault()
+              void run(async () => {
+                const updated = await api<Library>('/folders', 'POST', {
+                  path: folderPath,
+                  name: folderName.trim() || undefined,
+                })
+                client.setQueryData(['library'], updated)
+                await vrs.refetch()
+                setDialog(null)
+              })
+            }}
+          >
+            <label>
+              Folder path
+              <div className={styles.pathInputRow}>
+                <input
+                  required
+                  placeholder="/path/to/mp4-or-vrs-folder"
+                  value={folderPath}
+                  disabled={busy}
+                  onChange={(e) => setFolderPath(e.target.value)}
+                />
+                <button
+                  type="button"
+                  disabled={busy || picking}
+                  onClick={() => void pickLocalFolder()}
+                >
+                  <IconFolder size={14} />
+                  {picking ? 'Opening…' : 'Browse…'}
+                </button>
+              </div>
+            </label>
+            <label>
+              Display label (optional)
+              <input
+                placeholder="Defaults to folder name"
+                value={folderName}
+                disabled={busy}
+                onChange={(e) => setFolderName(e.target.value)}
+              />
+            </label>
+            <p className="small muted" style={{ margin: 0 }}>
+              Reads <code>.mp4</code> and <code>.vrs</code> files in place
+              without copying or deleting files on disk.
+            </p>
+            {error && (
+              <p className="error" role="alert" style={{ margin: 0 }}>
+                {error}
+              </p>
+            )}
+            <div className={styles.modalActions}>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setDialog(null)}
+              >
+                Cancel
+              </button>
+              <button className="primary" type="submit" disabled={busy}>
+                {busy ? 'Adding…' : 'Add folder'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {dialog?.kind === 'rename' && (
+        <Modal
+          title="Rename folder label"
           onClose={() => {
             if (!busy) setDialog(null)
           }}
         >
-          {dialog.kind === 'import' ? (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                void run(async () => {
-                  for (const file of files) {
-                    const incoming = name || file.name
-                    if (
-                      skipExisting &&
-                      library.assets.some(
-                        (a) =>
-                          a.path ===
-                            [destination, incoming].filter(Boolean).join('/') &&
-                          !a.missing,
-                      )
-                    )
-                      continue
-                    const body = new FormData()
-                    body.set('file', file)
-                    body.set('directory', destination)
-                    body.set('name', name || file.name)
-                    body.set('allow_duplicate', String(keepDuplicate))
-                    await api('/import', 'POST', body)
-                  }
-                  setDialog(null)
-                  setFiles([])
-                  setName('')
-                  await refresh()
-                })
-              }}
-            >
-              <label>
-                Destination
-                <select
-                  value={destination}
-                  onChange={(e) => setDestination(e.target.value)}
-                >
-                  {library.directories.map((d) => (
-                    <option key={d} value={d}>
-                      data/{d}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                MP4 files
-                <input
-                  ref={fileInput}
-                  type="file"
-                  accept=".mp4"
-                  multiple
-                  required
-                  onChange={(e) => {
-                    setFiles([...(e.target.files || [])])
-                    setName('')
-                  }}
-                />
-              </label>
-              {files.length === 1 && (
-                <label>
-                  Incoming filename
-                  <input
-                    value={name || files[0].name}
-                    onChange={(e) => setName(e.target.value)}
-                  />
-                </label>
-              )}
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={skipExisting}
-                  onChange={(e) => setSkipExisting(e.target.checked)}
-                />
-                Skip existing filenames
-              </label>
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={keepDuplicate}
-                  onChange={(e) => setKeepDuplicate(e.target.checked)}
-                />
-                Keep duplicate content
-              </label>
-              <button className="primary" disabled={busy}>
-                {busy ? 'Importing…' : 'Import'}
+          <form
+            className={styles.modalForm}
+            onSubmit={(e) => {
+              e.preventDefault()
+              void run(async () => {
+                const updated = await api<Library>(
+                  '/folders/' + encodeURIComponent(dialog.folder.id),
+                  'PATCH',
+                  { name: folderName },
+                )
+                client.setQueryData(['library'], updated)
+                setDialog(null)
+              })
+            }}
+          >
+            <label>
+              Display label
+              <input
+                required
+                value={folderName}
+                disabled={busy}
+                onChange={(e) => setFolderName(e.target.value)}
+              />
+            </label>
+            <p className="small muted" style={{ margin: 0 }}>
+              Only changes the label shown in Data Library; the folder on disk
+              is not renamed.
+            </p>
+            {error && (
+              <p className="error" role="alert" style={{ margin: 0 }}>
+                {error}
+              </p>
+            )}
+            <div className={styles.modalActions}>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setDialog(null)}
+              >
+                Cancel
               </button>
-            </form>
-          ) : (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                void run(async () => {
-                  await api(
-                    '/directories',
-                    dialog.kind === 'folder' ? 'POST' : 'PATCH',
-                    dialog.kind === 'folder'
-                      ? { path: [directory, name].filter(Boolean).join('/') }
-                      : { path: dialog.path, new_name: name },
-                  )
-                  if (
-                    dialog.kind === 'rename' &&
-                    dialog.path &&
-                    (directory === dialog.path ||
-                      directory.startsWith(dialog.path + '/'))
-                  ) {
-                    const renamed = [
-                      ...dialog.path.split('/').slice(0, -1),
-                      name,
-                    ].join('/')
-                    update(
-                      'folder',
-                      renamed + directory.slice(dialog.path.length),
-                    )
-                  }
-                  setDialog(null)
-                  await refresh()
-                })
-              }}
-            >
-              <label>
-                Folder name
-                <input
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </label>
-              <button className="primary" disabled={busy}>
+              <button className="primary" type="submit" disabled={busy}>
                 Save
               </button>
-            </form>
-          )}
-          {error && (
-            <p className="error" role="alert">
-              {error}
-            </p>
-          )}
+            </div>
+          </form>
         </Modal>
       )}
-      {deletion && (
+
+      {dialog?.kind === 'remove' && (
         <Modal
-          title={
-            deletion.directory
-              ? 'Delete folder “' + deletion.directory + '”?'
-              : deletion.files.length && deletion.records.length
-                ? `Delete ${deletion.files.length} file${deletion.files.length === 1 ? '' : 's'} and remove ${deletion.records.length} missing record${deletion.records.length === 1 ? '' : 's'}?`
-                : deletion.records.length
-                  ? `Remove ${deletion.records.length} missing record${deletion.records.length === 1 ? '' : 's'}?`
-                  : `Delete ${deletion.files.length} local file${deletion.files.length === 1 ? '' : 's'}?`
-          }
+          title={`Remove “${dialog.folder.name}” from library?`}
           onClose={() => {
-            if (!busy) setDeletion(null)
+            if (!busy) setDialog(null)
           }}
         >
-          {deletion.files.length > 0 && (
-            <>
-              <p>This directly deletes the actual files from data/:</p>
-              <ul className={styles.fileList}>
-                {deletion.files.map((path) => (
-                  <li key={path} className="mono">
-                    {path}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-          {deletion.records.length > 0 && (
-            <>
-              <p>
-                {deletion.files.length > 0
-                  ? 'These missing records (and any saved work attached to them) will also be removed from the library:'
-                  : 'The source files are already missing from data/. Confirming permanently removes these library records:'}
+          <div className={styles.modalForm}>
+            <div className={`${styles.folderPathBox} mono`}>
+              {dialog.folder.path}
+            </div>
+            <p className="small" style={{ margin: 0 }}>
+              This only removes the folder from Data Library.{' '}
+              <strong>No files on disk will be deleted.</strong>
+            </p>
+            <p className="small muted" style={{ margin: 0 }}>
+              Any recordings with saved annotations or VLM runs are kept as
+              missing records until you mount the folder again.
+            </p>
+            {error && (
+              <p className="error" role="alert" style={{ margin: 0 }}>
+                {error}
               </p>
-              <ul className={styles.fileList}>
-                {deletion.records.map((path) => (
-                  <li key={path} className="mono">
-                    {path}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-          {deletion.records.length > 0 ? (
-            <p className="small muted">
-              Removes {deletion.annotations} saved annotation(s),{' '}
-              {deletion.vlm_runs} VLM run(s), and {deletion.frame_groups} frame
-              group(s) attached to the missing record(s).
-            </p>
-          ) : deletion.annotations > 0 || deletion.vlm_runs > 0 ? (
-            <p className="small muted">
-              Recordings with saved work ({deletion.annotations} annotation(s),{' '}
-              {deletion.vlm_runs} VLM run(s)) stay listed as missing to protect
-              your data until removed again. Unannotated recordings disappear
-              immediately.
-            </p>
-          ) : (
-            <p className="small muted">
-              No saved annotations or VLM runs are attached; these recordings
-              will disappear from Data Library immediately.
-            </p>
-          )}
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={confirmed}
-              onChange={(e) => setConfirmed(e.target.checked)}
-            />
-            {deletion.files.length > 0
-              ? 'I understand these local files will be deleted.'
-              : 'I understand these missing records and their saved data will be removed.'}
-          </label>
-          <button
-            className="danger"
-            disabled={!confirmed || busy}
-            onClick={() =>
-              run(async () => {
-                client.setQueryData(
-                  ['library'],
-                  await api('/delete', 'POST', deletion),
-                )
-                void client.invalidateQueries({ queryKey: ['vrs'] })
-                void client.invalidateQueries({ queryKey: ['vlm-runs'] })
-                if (
-                  deletion.directory &&
-                  (directory === deletion.directory ||
-                    directory.startsWith(deletion.directory + '/'))
-                )
-                  update(
-                    'folder',
-                    deletion.directory.split('/').slice(0, -1).join('/'),
-                  )
-                setDeletion(null)
-                setSelected([])
-              })
-            }
-          >
-            {deletion.files.length > 0 && deletion.records.length > 0
-              ? 'Delete files & remove records'
-              : deletion.records.length > 0
-                ? 'Remove from library'
-                : 'Delete files from data/'}
-          </button>
-          {error && (
-            <p className="error" role="alert">
-              {error}
-            </p>
-          )}
+            )}
+            <div className={styles.modalActions}>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setDialog(null)}
+              >
+                Cancel
+              </button>
+              <button
+                className="primary"
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    const updated = await api<Library>(
+                      '/folders/' + encodeURIComponent(dialog.folder.id),
+                      'DELETE',
+                    )
+                    client.setQueryData(['library'], updated)
+                    if (selectedFolderId === dialog.folder.id) {
+                      update('folder', '')
+                    }
+                    await vrs.refetch()
+                    setDialog(null)
+                  })
+                }
+              >
+                {busy ? 'Removing…' : 'Remove from library'}
+              </button>
+            </div>
+          </div>
         </Modal>
+      )}
+
+      {removeRecord && (
+        <Modal
+          title="Remove missing record?"
+          onClose={() => {
+            if (!busy) setRemoveRecord(null)
+          }}
+        >
+          <div className={styles.modalForm}>
+            <div className={`${styles.folderPathBox} mono`}>
+              {removeRecord.asset.path}
+            </div>
+            <p className="small muted" style={{ margin: 0 }}>
+              The source file is missing. Removing this library record
+              permanently deletes {removeRecord.annotations} saved
+              annotation(s), {removeRecord.vlm_runs} VLM run(s), and{' '}
+              {removeRecord.frame_groups} frame group(s).
+            </p>
+            {error && (
+              <p className="error" role="alert" style={{ margin: 0 }}>
+                {error}
+              </p>
+            )}
+            <div className={styles.modalActions}>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setRemoveRecord(null)}
+              >
+                Cancel
+              </button>
+              <button
+                className="danger"
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    const updated = await api<Library>('/delete', 'POST', {
+                      ids: [removeRecord.asset.id],
+                      token: removeRecord.token,
+                    })
+                    client.setQueryData(['library'], updated)
+                    setRemoveRecord(null)
+                  })
+                }
+              >
+                Remove record
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {vrsTargets && (
+        <VrsConvertModal
+          targets={vrsTargets}
+          folders={folders}
+          onClose={() => setVrsTargets(null)}
+          onStarted={async (warnings) => {
+            setSelectedVrs([])
+            if (warnings.length) {
+              setError(`Skipped ${warnings.length}: ${warnings.join(' · ')}`)
+            }
+            await vrs.refetch()
+          }}
+        />
       )}
     </>
   )

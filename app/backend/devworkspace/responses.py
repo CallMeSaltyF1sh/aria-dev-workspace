@@ -17,6 +17,13 @@ class MediaInfo(BaseModel):
     time_basis: str = "media_time"
 
 
+class FolderOutput(BaseModel):
+    id: str
+    name: str
+    path: str
+    exists: bool = True
+
+
 class AssetOutput(BaseModel):
     id: str
     path: str
@@ -27,6 +34,8 @@ class AssetOutput(BaseModel):
     info: MediaInfo
     study: dict[str, str]
     annotation: str = "not_started"
+    folder_id: str | None = None
+    display_path: str | None = None
 
 
 class PhaseOutput(BaseModel):
@@ -37,6 +46,7 @@ class PhaseOutput(BaseModel):
 class LibraryOutput(BaseModel):
     assets: list[AssetOutput]
     directories: list[str]
+    folders: list[FolderOutput] = []
     phases: dict[str, PhaseOutput]
 
 
@@ -125,13 +135,18 @@ class VrsExportOutput(BaseModel):
     time_zero_device_ns: int
     duration_ms: float
     mp4: str
+    mp4_path: str | None = None
     details: dict[str, Any]
 
 
 class VrsFileOutput(BaseModel):
     name: str
+    path: str = ""
+    folder_id: str | None = None
+    relative_path: str = ""
     size: int
     mp4: str
+    mp4_path: str | None = None
     mp4_exists: bool
     mp4_asset_id: str | None = None
     export: VrsExportOutput | None = None

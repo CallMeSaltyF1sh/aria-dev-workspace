@@ -38,6 +38,59 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/folders': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Folders List */
+    get: operations['folders_list_api_folders_get']
+    put?: never
+    /** Folders Add */
+    post: operations['folders_add_api_folders_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/folders/{folder_id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /** Folders Remove */
+    delete: operations['folders_remove_api_folders__folder_id__delete']
+    options?: never
+    head?: never
+    /** Folders Rename */
+    patch: operations['folders_rename_api_folders__folder_id__patch']
+    trace?: never
+  }
+  '/api/folders/pick': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Folders Pick */
+    post: operations['folders_pick_api_folders_pick_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/scan': {
     parameters: {
       query?: never
@@ -392,6 +445,23 @@ export interface paths {
     get: operations['vrs_files_api_vrs_get']
     put?: never
     post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/vrs/convert': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Vrs Convert By Path */
+    post: operations['vrs_convert_by_path_api_vrs_convert_post']
     delete?: never
     options?: never
     head?: never
@@ -780,6 +850,10 @@ export interface components {
        * @default not_started
        */
       annotation: string
+      /** Folder Id */
+      folder_id?: string | null
+      /** Display Path */
+      display_path?: string | null
     }
     /** BatchAssetInput */
     BatchAssetInput: {
@@ -936,6 +1010,37 @@ export interface components {
       /** Annotator Id */
       annotator_id?: string | null
     }
+    /** FolderCreateInput */
+    FolderCreateInput: {
+      /** Path */
+      path: string
+      /** Name */
+      name?: string | null
+    }
+    /** FolderOutput */
+    FolderOutput: {
+      /** Id */
+      id: string
+      /** Name */
+      name: string
+      /** Path */
+      path: string
+      /**
+       * Exists
+       * @default true
+       */
+      exists: boolean
+    }
+    /** FolderPickOutput */
+    FolderPickOutput: {
+      /** Path */
+      path?: string | null
+    }
+    /** FolderRenameInput */
+    FolderRenameInput: {
+      /** Name */
+      name: string
+    }
     /** FrameInput */
     FrameInput: {
       /**
@@ -1080,6 +1185,11 @@ export interface components {
       assets: components['schemas']['AssetOutput'][]
       /** Directories */
       directories: string[]
+      /**
+       * Folders
+       * @default []
+       */
+      folders: components['schemas']['FolderOutput'][]
       /** Phases */
       phases: {
         [key: string]: components['schemas']['PhaseOutput']
@@ -1535,6 +1645,30 @@ export interface components {
       /** Attempts */
       attempts?: components['schemas']['VlmAttemptOutput'][]
     }
+    /** VrsConvertByPathInput */
+    VrsConvertByPathInput: {
+      /**
+       * Audio
+       * @default true
+       */
+      audio: boolean
+      /**
+       * Eye Gaze
+       * @default false
+       */
+      eye_gaze: boolean
+      /**
+       * Hands
+       * @default false
+       */
+      hands: boolean
+      /** Width */
+      width?: (1920 | 1280 | 960 | 640) | null
+      /** Output Dir */
+      output_dir?: string | null
+      /** Source Path */
+      source_path: string
+    }
     /** VrsConvertInput */
     VrsConvertInput: {
       /**
@@ -1554,6 +1688,8 @@ export interface components {
       hands: boolean
       /** Width */
       width?: (1920 | 1280 | 960 | 640) | null
+      /** Output Dir */
+      output_dir?: string | null
     }
     /** VrsExportOutput */
     VrsExportOutput: {
@@ -1568,6 +1704,8 @@ export interface components {
       duration_ms: number
       /** Mp4 */
       mp4: string
+      /** Mp4 Path */
+      mp4_path?: string | null
       /** Details */
       details: {
         [key: string]: unknown
@@ -1588,10 +1726,24 @@ export interface components {
     VrsFileOutput: {
       /** Name */
       name: string
+      /**
+       * Path
+       * @default
+       */
+      path: string
+      /** Folder Id */
+      folder_id?: string | null
+      /**
+       * Relative Path
+       * @default
+       */
+      relative_path: string
       /** Size */
       size: number
       /** Mp4 */
       mp4: string
+      /** Mp4 Path */
+      mp4_path?: string | null
       /** Mp4 Exists */
       mp4_exists: boolean
       /** Mp4 Asset Id */
@@ -1644,6 +1796,145 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['LibraryOutput']
+        }
+      }
+    }
+  }
+  folders_list_api_folders_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FolderOutput'][]
+        }
+      }
+    }
+  }
+  folders_add_api_folders_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FolderCreateInput']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['LibraryOutput']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  folders_remove_api_folders__folder_id__delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        folder_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['LibraryOutput']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  folders_rename_api_folders__folder_id__patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        folder_id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FolderRenameInput']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['LibraryOutput']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  folders_pick_api_folders_pick_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FolderPickOutput']
         }
       }
     }
@@ -2377,6 +2668,39 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['VrsFileOutput'][]
+        }
+      }
+    }
+  }
+  vrs_convert_by_path_api_vrs_convert_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['VrsConvertByPathInput']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['JobOutput']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
         }
       }
     }

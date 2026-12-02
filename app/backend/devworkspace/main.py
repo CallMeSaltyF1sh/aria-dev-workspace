@@ -1,5 +1,7 @@
 import os
 import shutil
+import subprocess
+import sys
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -30,6 +32,7 @@ from .responses import (
     AssetOutput,
     DeletionOutput,
     DraftOutput,
+    FolderOutput,
     FrameSetOutput,
     FramePageOutput,
     JobOutput,
@@ -48,7 +51,22 @@ from .responses import (
     VrsFileOutput,
     VlmBatchOutput,
 )
-from .storage import DATA, LOCK, ROOT, WORK, asset_row, assets, digest, engine, jobs, source_path
+from .storage import (
+    DATA,
+    LOCK,
+    ROOT,
+    WORK,
+    add_folder,
+    asset_row,
+    assets,
+    digest,
+    engine,
+    jobs,
+    list_folders,
+    remove_folder,
+    rename_folder,
+    source_path,
+)
 
 
 @asynccontextmanager
@@ -110,8 +128,71 @@ def library():
     return {
         "assets": services.list_assets(),
         "directories": services.list_directories(),
+        "folders": list_folders(),
         "phases": services.PHASES,
     }
+
+
+class FolderCreateInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    path: str
+    name: str | None = None
+
+
+class FolderRenameInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=120)
+
+
+class FolderPickOutput(BaseModel):
+    path: str | None = None
+
+
+@app.get("/api/folders", response_model=list[FolderOutput])
+def folders_list():
+    return list_folders()
+
+
+@app.post("/api/folders", response_model=LibraryOutput)
+def folders_add(body: FolderCreateInput):
+    add_folder(body.path, body.name)
+    services.scan()
+    return library()
+
+
+@app.patch("/api/folders/{folder_id}", response_model=LibraryOutput)
+def folders_rename(folder_id: str, body: FolderRenameInput):
+    rename_folder(folder_id, body.name)
+    return library()
+
+
+@app.delete("/api/folders/{folder_id}", response_model=LibraryOutput)
+def folders_remove(folder_id: str):
+    remove_folder(folder_id)
+    services.scan()
+    return library()
+
+
+@app.post("/api/folders/pick", response_model=FolderPickOutput)
+def folders_pick():
+    if sys.platform != "darwin":
+        raise ValueError("Native folder picker is only available on macOS. Enter a path manually.")
+    result = subprocess.run(
+        [
+            "osascript",
+            "-e",
+            'POSIX path of (choose folder with prompt "Select a folder for Data Library")',
+        ],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    if result.returncode != 0:
+        if "-128" in result.stderr:
+            return {"path": None}
+        raise ValueError(result.stderr.strip() or "Could not open folder picker.")
+    picked = result.stdout.strip().rstrip("/") or "/"
+    return {"path": picked}
 
 
 @app.post("/api/scan", response_model=LibraryOutput)
@@ -391,11 +472,23 @@ class VrsConvertInput(BaseModel):
     eye_gaze: bool = False  # draw the gaze point onto the video
     hands: bool = False  # draw both hands' landmarks onto the video
     width: Literal[1920, 1280, 960, 640] | None = None  # None keeps the RGB resolution
+    output_dir: str | None = None
+
+
+class VrsConvertByPathInput(VrsConvertInput):
+    source_path: str
 
 
 @app.get("/api/vrs", response_model=list[VrsFileOutput])
 def vrs_files():
     return vrs_export.listing()
+
+
+@app.post("/api/vrs/convert", response_model=JobOutput)
+def vrs_convert_by_path(body: VrsConvertByPathInput):
+    payload = body.model_dump()
+    source = payload.pop("source_path")
+    return vrs_export.submit(source, payload)
 
 
 @app.post("/api/vrs/{name}/convert", response_model=JobOutput)

@@ -1,6 +1,6 @@
 .layout {
   display: grid;
-  grid-template-columns: 190px minmax(0, 1fr);
+  grid-template-columns: 220px minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
@@ -11,6 +11,11 @@
 }
 .folderList {
   padding: 5px 0 6px;
+}
+.folderDivider {
+  height: 1px;
+  background: var(--line);
+  margin: 5px 10px;
 }
 .folder {
   display: flex;
@@ -41,6 +46,20 @@
   color: #171717;
   font-weight: 600;
 }
+.folderLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.folderIcon {
+  color: #8a8a8a;
+  flex-shrink: 0;
+}
+.folderIconOffline {
+  color: #b45309;
+  flex-shrink: 0;
+}
 .folderName {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -59,47 +78,21 @@
   font-size: 11px;
   font-weight: 400;
   font-variant-numeric: tabular-nums;
-}
-.vrsPeer {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  height: 30px;
-  padding: 0 9px;
-  gap: 8px;
-  align-items: center;
-  justify-content: space-between;
-  border-radius: 5px;
-  color: #404040;
-  text-decoration: none;
-}
-.vrsPeer:hover {
-  background: #f4f4f4;
-  text-decoration: none;
-}
-.vrsLabel {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
-.vrsArrow {
-  color: #9c9c9c;
   flex-shrink: 0;
-  transition:
-    color 0.12s ease,
-    transform 0.12s ease;
 }
-.vrsPeer:hover .vrsArrow {
-  color: #404040;
-  transform: translate(1px, -1px);
+.headTitle {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
 }
-.emptyVrsLink {
-  display: inline-block;
-  margin-top: 8px;
-  color: #171717;
-  font-size: 12px;
-  font-weight: 500;
+.headPath {
+  font-size: 11px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .filters {
   display: flex;
@@ -110,7 +103,7 @@
 }
 .filters input {
   flex: 1;
-  min-width: 120px;
+  min-width: 140px;
 }
 .filters select {
   font-size: 11px;
@@ -125,23 +118,44 @@
   display: block;
   font-size: 10px;
   font-weight: 400;
-  margin-top: 3px;
+  margin-top: 2px;
+}
+.vrsName {
+  font-weight: 500;
+  min-width: 180px;
+}
+.vrsName small {
+  display: block;
+  font-size: 10px;
+  font-weight: 400;
+  margin-top: 2px;
 }
 .assetAction {
   vertical-align: middle;
+  text-align: right;
+  white-space: nowrap;
 }
 .openAsset {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 24px;
   height: 24px;
 }
-.fileList {
-  max-height: 170px;
-  overflow: auto;
-  padding-left: 20px;
+.rowButton {
+  min-height: 26px;
+  padding: 3px 10px;
   font-size: 11px;
+}
+.badgeVrs {
+  color: #1d4ed8;
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+.badgeConverted {
+  color: #15803d;
+  background: #f0fdf4;
+  border-color: #bbf7d0;
 }
 .badgeMissing {
   color: #9a6700;
@@ -153,9 +167,36 @@
   background: #fff2f0;
   border-color: #f4d1cc;
 }
+.pathInputRow {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.pathInputRow input {
+  flex: 1;
+  min-width: 0;
+}
+.modalForm {
+  display: grid;
+  gap: 12px;
+}
+.modalActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+.folderPathBox {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fafafa;
+  font-size: 11px;
+  word-break: break-all;
+}
 @media (max-width: 1000px) {
   .layout {
-    grid-template-columns: 150px minmax(0, 1fr);
+    grid-template-columns: 180px minmax(0, 1fr);
   }
 }
 @media (max-width: 720px) {
