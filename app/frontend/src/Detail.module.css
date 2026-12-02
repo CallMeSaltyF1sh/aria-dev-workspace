@@ -483,3 +483,14 @@
   border: 1px solid var(--line);
   border-radius: 3px;
 }
+
+.resultActions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+.resultActions > select {
+  min-width: 0;
+  max-width: 100%;
+}
