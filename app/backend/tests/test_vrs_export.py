@@ -186,3 +186,27 @@ def test_vrs_names_are_checked_and_library_is_mp4_only(client, video):
     assert [a["path"] for a in services.list_assets()] == ["sample.mp4"]
     response = client.post("/api/import", files={"file": ("x.vrs", b"vrs")}, data={"directory": ""})
     assert response.status_code == 400
+
+
+def test_vrs_video_keeps_last_frame_and_avoids_sub_microsecond_drift(tmp_path):
+    stamps = [BASE + i * 99_992_500 for i in range(30)]
+
+    class DriftProvider:
+        def get_image_data_by_index(self, _, index):
+            frame = np.zeros((64, 64, 3), np.uint8)
+            frame[10:30, index : index + 20, :] = 200
+            return SimpleNamespace(to_numpy_array=lambda: frame), None
+
+    output, _ = vrs_export.video(
+        DriftProvider(),
+        "rgb",
+        stamps,
+        tmp_path,
+        None,
+        {"audio": False, "eye_gaze": False, "hands": False, "width": None},
+        lambda *_: None,
+    )
+    decoded = media.mp4_times(str(output), "drift-check")
+    expected = [(s - stamps[0]) / 1e6 for s in stamps]
+    assert len(decoded) == len(expected) == 30
+    assert max(abs(a - b) for a, b in zip(decoded, expected)) < 0.002

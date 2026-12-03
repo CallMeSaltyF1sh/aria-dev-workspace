@@ -235,6 +235,7 @@ def video(provider, rgb, stamps, folder, audio, settings, progress):
     images = folder / "images"
     images.mkdir()
     lines = ["ffconcat version 1.0"]
+    pts_us = [round((stamp - stamps[0]) / 1000) for stamp in stamps]
     size = None
     for index, stamp in enumerate(stamps):
         image, _ = provider.get_image_data_by_index(rgb, index)
@@ -251,8 +252,12 @@ def video(provider, rgb, stamps, folder, audio, settings, progress):
         frame = images / f"{index:08d}.jpg"
         image.save(frame, quality=95)
         lines += [f"file '{frame.name}'", "option framerate 1000000"]
-        if index + 1 < len(stamps):
-            lines.append(f"duration {(stamps[index + 1] - stamp) / 1e9:.9f}")
+        duration_us = (
+            pts_us[index + 1] - pts_us[index]
+            if index + 1 < len(stamps)
+            else pts_us[-1] - pts_us[-2]
+        )
+        lines.append(f"duration {duration_us / 1e6:.6f}")
         progress(index + 1, len(stamps), "frames")
     (images / "frames.txt").write_text("\n".join(lines))
     progress(0, 0, "encoding")
