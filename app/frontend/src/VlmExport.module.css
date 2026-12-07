@@ -28,10 +28,6 @@
 .chevron {
   margin-left: 1px;
   opacity: 0.65;
-  transition: transform 140ms ease;
-}
-.trigger[data-state='open'] .chevron {
-  transform: rotate(180deg);
 }
 .menu {
   min-width: 196px;

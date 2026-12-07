@@ -1,3 +1,4 @@
+import { Select, SelectOption } from './Select'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import * as Menu from '@radix-ui/react-dropdown-menu'
@@ -237,15 +238,17 @@ export function VlmPanel({
             <div className={styles.fields}>
               <label>
                 Mode
-                <select
+                <Select
                   value={settings.mode}
-                  onChange={(e) =>
-                    set('mode', e.target.value as VlmSettings['mode'])
+                  onValueChange={(value) =>
+                    set('mode', value as VlmSettings['mode'])
                   }
                 >
-                  <option value="two_stage">Two-stage (0.1 s)</option>
-                  <option value="slide">Sliding window</option>
-                </select>
+                  <SelectOption value="two_stage">
+                    Two-stage (0.1 s)
+                  </SelectOption>
+                  <SelectOption value="slide">Sliding window</SelectOption>
+                </Select>
               </label>
               <label>
                 Model
@@ -257,89 +260,83 @@ export function VlmPanel({
               </label>
               <label>
                 Prompt
-                <select
+                <Select
                   value={settings.prompt_id || ''}
-                  onChange={(e) => set('prompt_id', e.target.value || null)}
+                  onValueChange={(value) => set('prompt_id', value || null)}
                 >
-                  <option value="">
+                  <SelectOption value="">
                     Newest
                     {promptList.data?.[0] ? ` (${promptList.data[0].id})` : ''}
-                  </option>
+                  </SelectOption>
                   {promptList.data?.map((p) => (
-                    <option key={p.id} value={p.id}>
+                    <SelectOption key={p.id} value={p.id}>
                       {p.id} · {p.name}
-                    </option>
+                    </SelectOption>
                   ))}
-                </select>
+                </Select>
               </label>
               <label>
                 Garment
-                <select
+                <Select
                   value={settings.garment}
-                  onChange={(e) =>
-                    set('garment', e.target.value as VlmSettings['garment'])
+                  onValueChange={(value) =>
+                    set('garment', value as VlmSettings['garment'])
                   }
                 >
-                  <option value="">Choose</option>
-                  <option>shirt</option>
-                  <option>jacket</option>
-                </select>
+                  <SelectOption value="">Choose</SelectOption>
+                  <SelectOption>shirt</SelectOption>
+                  <SelectOption>jacket</SelectOption>
+                </Select>
               </label>
               {hasReasoning && (
                 <label>
                   Reasoning
-                  <select
+                  <Select
                     value={settings.reasoning ?? 'off'}
-                    onChange={(e) =>
-                      set(
-                        'reasoning',
-                        e.target.value as VlmSettings['reasoning'],
-                      )
+                    onValueChange={(value) =>
+                      set('reasoning', value as VlmSettings['reasoning'])
                     }
                   >
-                    <option value="off">Off</option>
-                    <option value="low">Low (≤8k)</option>
-                    <option value="medium">Medium (≤16k)</option>
-                  </select>
+                    <SelectOption value="off">Off</SelectOption>
+                    <SelectOption value="low">Low (≤8k)</SelectOption>
+                    <SelectOption value="medium">Medium (≤16k)</SelectOption>
+                  </Select>
                 </label>
               )}
               {settings.mode === 'slide' && (
                 <>
                   <label>
                     Step (label resolution)
-                    <select
+                    <Select
                       value={settings.step_ms}
-                      onChange={(e) =>
-                        set(
-                          'step_ms',
-                          Number(e.target.value) as VlmSettings['step_ms'],
-                        )
+                      onValueChange={(value) =>
+                        set('step_ms', Number(value) as VlmSettings['step_ms'])
                       }
                     >
                       {[500, 1000, 2000].map((v) => (
-                        <option key={v} value={v}>
+                        <SelectOption key={v} value={v}>
                           {v / 1000} s
-                        </option>
+                        </SelectOption>
                       ))}
-                    </select>
+                    </Select>
                   </label>
                   <label>
                     Context each side
-                    <select
+                    <Select
                       value={settings.context_ms}
-                      onChange={(e) =>
+                      onValueChange={(value) =>
                         set(
                           'context_ms',
-                          Number(e.target.value) as VlmSettings['context_ms'],
+                          Number(value) as VlmSettings['context_ms'],
                         )
                       }
                     >
                       {[0, 1000, 2000, 4000].map((v) => (
-                        <option key={v} value={v}>
+                        <SelectOption key={v} value={v}>
                           {v / 1000} s
-                        </option>
+                        </SelectOption>
                       ))}
-                    </select>
+                    </Select>
                   </label>
                 </>
               )}
@@ -407,13 +404,13 @@ export function VlmPanel({
             <div className="cardHead">
               <h2>Results</h2>
               <div className={styles.resultActions}>
-                <select
+                <Select
                   aria-label="VLM run"
                   value={runId}
-                  onChange={(e) => {
+                  onValueChange={(value) => {
                     setParams(
                       (current) => {
-                        current.set('run', e.target.value)
+                        current.set('run', value)
                         return current
                       },
                       { replace: true },
@@ -421,7 +418,7 @@ export function VlmPanel({
                   }}
                 >
                   {runs.data.map((r) => (
-                    <option key={r.id} value={r.id}>
+                    <SelectOption key={r.id} value={r.id}>
                       {new Date(r.created_at).toLocaleString()} ·{' '}
                       {providerName(r.provider)} · {String(r.settings.model)}
                       {reasoningLabel(r.settings.reasoning)
@@ -430,9 +427,9 @@ export function VlmPanel({
                       · {r.mode === 'two_stage' ? 'two-stage' : 'slide'} ·{' '}
                       {String(r.settings.prompt_id ?? 'v1')} · {r.counts.valid}{' '}
                       valid
-                    </option>
+                    </SelectOption>
                   ))}
-                </select>
+                </Select>
                 {runId && <VlmExport runs={[asset.id + '/' + runId]} />}
               </div>
             </div>
@@ -879,21 +876,20 @@ function RunResult({
               <strong>{time(currentMs)}</strong>
               <span>/ {time(total)}</span>
             </span>
-            <select
+            <Select
               aria-label="Playback speed"
               defaultValue="1"
               disabled={!canPlay}
-              onChange={(e) => {
-                if (video.current)
-                  video.current.playbackRate = Number(e.target.value)
+              onValueChange={(value) => {
+                if (video.current) video.current.playbackRate = Number(value)
               }}
             >
               {[0.5, 0.75, 1, 1.25, 1.5, 2].map((s) => (
-                <option key={s} value={s}>
+                <SelectOption key={s} value={s}>
                   {s}×
-                </option>
+                </SelectOption>
               ))}
-            </select>
+            </Select>
           </div>
         </div>
       </div>
@@ -914,16 +910,22 @@ function RunResult({
                 <Menu.Trigger
                   className={styles.comparisonTrigger}
                   aria-label="Comparison results"
+                  data-dropdown-trigger=""
                 >
                   {selectedComparisons.length
                     ? `${selectedComparisons.length} selected`
                     : 'Select results'}
-                  <IconChevronDown size={14} />
+                  <IconChevronDown
+                    size={14}
+                    data-dropdown-chevron=""
+                    aria-hidden="true"
+                  />
                 </Menu.Trigger>
                 <Menu.Portal>
                   <Menu.Content
                     className={`${pickerStyles.menu} ${styles.comparisonMenu}`}
-                    sideOffset={4}
+                    data-dropdown-content=""
+                    sideOffset={6}
                     align="end"
                   >
                     {!candidates.length && (

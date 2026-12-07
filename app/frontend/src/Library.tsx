@@ -1,3 +1,4 @@
+import { Select, SelectOption } from './Select'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -276,12 +277,17 @@ export function LibraryPage({
                 <Menu.Root>
                   <Menu.Trigger
                     className="iconButton"
+                    data-dropdown-trigger=""
                     aria-label={'Manage ' + folder.name}
                   >
                     <IconDots size={16} />
                   </Menu.Trigger>
                   <Menu.Portal>
-                    <Menu.Content className="dropdown">
+                    <Menu.Content
+                      className="dropdown"
+                      sideOffset={6}
+                      data-dropdown-content=""
+                    >
                       <Menu.Item onSelect={() => openRenameDialog(folder)}>
                         Rename label
                       </Menu.Item>
@@ -338,45 +344,45 @@ export function LibraryPage({
               value={params.get('q') || ''}
               onChange={(e) => update('q', e.target.value)}
             />
-            <select
+            <Select
               aria-label="Format"
               value={formatFilter}
-              onChange={(e) => update('format', e.target.value)}
+              onValueChange={(value) => update('format', value)}
             >
-              <option value="">All formats</option>
-              <option value=".mp4">MP4</option>
-              <option value=".vrs">VRS</option>
-            </select>
+              <SelectOption value="">All formats</SelectOption>
+              <SelectOption value=".mp4">MP4</SelectOption>
+              <SelectOption value=".vrs">VRS</SelectOption>
+            </Select>
             {formatFilter !== '.vrs' && (
               <>
-                <select
+                <Select
                   aria-label="Media status"
                   value={params.get('media') || ''}
-                  onChange={(e) => update('media', e.target.value)}
+                  onValueChange={(value) => update('media', value)}
                 >
-                  <option value="">All media states</option>
+                  <SelectOption value="">All media states</SelectOption>
                   {['ready', 'error', 'missing'].map((s) => (
-                    <option key={s}>{s}</option>
+                    <SelectOption key={s}>{s}</SelectOption>
                   ))}
-                </select>
-                <select
+                </Select>
+                <Select
                   aria-label="Annotation status"
                   value={params.get('annotation') || ''}
-                  onChange={(e) => update('annotation', e.target.value)}
+                  onValueChange={(value) => update('annotation', value)}
                 >
-                  <option value="">All annotations</option>
+                  <SelectOption value="">All annotations</SelectOption>
                   {['not_started', 'saved', 'source_changed'].map((s) => (
-                    <option key={s}>{s}</option>
+                    <SelectOption key={s}>{s}</SelectOption>
                   ))}
-                </select>
-                <select
+                </Select>
+                <Select
                   aria-label="Sort"
                   value={params.get('sort') || ''}
-                  onChange={(e) => update('sort', e.target.value)}
+                  onValueChange={(value) => update('sort', value)}
                 >
-                  <option value="">Name</option>
-                  <option value="duration">Duration ↓</option>
-                </select>
+                  <SelectOption value="">Name</SelectOption>
+                  <SelectOption value="duration">Duration ↓</SelectOption>
+                </Select>
               </>
             )}
           </div>

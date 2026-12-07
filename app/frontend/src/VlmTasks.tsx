@@ -1,3 +1,4 @@
+import { Select, SelectOption } from './Select'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -59,15 +60,15 @@ export function TasksPage() {
             <div className="actions">
               <label className="check" style={{ marginBottom: 0 }}>
                 Prompt
-                <select
+                <Select
                   value={prompt}
-                  onChange={(e) => setPrompt(e.target.value)}
+                  onValueChange={(value) => setPrompt(value)}
                 >
-                  <option value="">All versions</option>
+                  <SelectOption value="">All versions</SelectOption>
                   {prompts.map((id) => (
-                    <option key={id}>{id}</option>
+                    <SelectOption key={id}>{id}</SelectOption>
                   ))}
-                </select>
+                </Select>
               </label>
               <VlmExport
                 runs={

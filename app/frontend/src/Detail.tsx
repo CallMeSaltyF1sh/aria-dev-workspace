@@ -1,3 +1,4 @@
+import { Select, SelectOption } from './Select'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   useBlocker,
@@ -375,20 +376,19 @@ export function DetailPage({
               <strong>{time(current)}</strong>
               <span>/ {time(item.info.duration_ms || 0)}</span>
             </span>
-            <select
+            <Select
               aria-label="Playback speed"
               defaultValue="1"
-              onChange={(e) => {
-                if (video.current)
-                  video.current.playbackRate = Number(e.target.value)
+              onValueChange={(value) => {
+                if (video.current) video.current.playbackRate = Number(value)
               }}
             >
               {[0.5, 0.75, 1, 1.25, 1.5, 2].map((s) => (
-                <option key={s} value={s}>
+                <SelectOption key={s} value={s}>
                   {s}×
-                </option>
+                </SelectOption>
               ))}
-            </select>
+            </Select>
             <button
               className={styles.splitBtn}
               onClick={() =>
@@ -530,18 +530,18 @@ function Metadata({ asset, onSaved }: { asset: Asset; onSaved: () => void }) {
               <label key={key}>
                 {label}
                 {options ? (
-                  <select
+                  <Select
                     value={study[key] || ''}
-                    onChange={(e) => {
-                      setStudy({ ...study, [key]: e.target.value })
+                    onValueChange={(value) => {
+                      setStudy({ ...study, [key]: value })
                       setStatus('Unsaved')
                     }}
                   >
-                    <option value="">Unknown</option>
+                    <SelectOption value="">Unknown</SelectOption>
                     {options.map((o) => (
-                      <option key={o}>{o}</option>
+                      <SelectOption key={o}>{o}</SelectOption>
                     ))}
-                  </select>
+                  </Select>
                 ) : (
                   <input
                     value={study[key] || ''}
