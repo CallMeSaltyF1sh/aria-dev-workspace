@@ -3,10 +3,77 @@
 import csv
 import io
 import json
+import zipfile
+from collections import Counter
 from datetime import UTC, datetime
+from pathlib import Path, PurePosixPath
 
 from . import services
 from .storage import LOCK, asset_row, draft_path, read_json, source_path
+
+MEDIA_TYPES = {"csv": "text/csv", "json": "application/json"}
+
+
+def _counts(records):
+    return {
+        "recording_count": len(records),
+        "segment_count": sum(len(r["intervals"]) for r in records),
+        "unlabeled_count": sum(i["phase"] is None for r in records for i in r["intervals"]),
+        "changed_source_count": sum(r["source_status"] == "changed" for r in records),
+        "missing_source_count": sum(r["source_status"] == "missing" for r in records),
+    }
+
+
+def holding(value, records):
+    """`value` narrowed to `records`, with counts to match."""
+    return value | {"counts": _counts(records), "records": records}
+
+
+def _entry_names(records):
+    stems = [Path(r["video_id"]).stem for r in records]
+    stem_counts = Counter(stems)
+    used = set()
+    names = []
+    for record, stem in zip(records, stems):
+        if stem_counts[stem] == 1:
+            candidate = f"{stem}.json"
+        else:
+            rel = PurePosixPath(record["video_id"].replace("\\", "/"))
+            candidate = (
+                str(rel.with_suffix(".json"))
+                if not rel.is_absolute() and ".." not in rel.parts
+                else f"{stem}_{record['asset_id'][:8]}.json"
+            )
+            if candidate in used:
+                candidate = f"{stem}_{record['asset_id'][:8]}.json"
+        used.add(candidate)
+        names.append(candidate)
+    return names
+
+
+def package(value, format, asset_ids=None):
+    """(content, filename, media type): one file for CSV or single JSON, else a ZIP of per-video JSONs."""
+    records = value["records"]
+    if not records:
+        raise ValueError("No saved annotations with labeled segments are available.")
+    if format == "json" and len(records) > 1:
+        stream = io.BytesIO()
+        with zipfile.ZipFile(stream, "w", zipfile.ZIP_DEFLATED) as archive:
+            for entry_name, record in zip(_entry_names(records), records):
+                archive.writestr(entry_name, render(holding(value, [record]), "json"))
+        scope = "all" if not asset_ids else f"{len(set(asset_ids))}-recordings"
+        return (
+            stream.getvalue(),
+            f"annotations_{scope}_{value['exported_at'][:10]}.zip",
+            "application/zip",
+        )
+    content = render(value, format)
+    if len(records) == 1 and (format == "json" or (asset_ids and len(set(asset_ids)) == 1)):
+        filename = f"{Path(records[0]['video_id']).stem}.{format}"
+    else:
+        scope = "all" if not asset_ids else f"{len(set(asset_ids))}-recordings"
+        filename = f"annotations_{scope}_{value['exported_at'][:10]}.{format}"
+    return content, filename, MEDIA_TYPES[format]
 
 
 def build(asset_ids=None):
@@ -55,19 +122,12 @@ def build(asset_ids=None):
                 }
             )
         records.sort(key=lambda record: record["video_id"])
-        counts = {
-            "recording_count": len(records),
-            "segment_count": sum(len(r["intervals"]) for r in records),
-            "unlabeled_count": sum(i["phase"] is None for r in records for i in r["intervals"]),
-            "changed_source_count": sum(r["source_status"] == "changed" for r in records),
-            "missing_source_count": sum(r["source_status"] == "missing" for r in records),
-        }
         return {
             "schema_version": 1,
             "kind": "dressing_annotation_export",
             "exported_at": datetime.now(UTC).isoformat(),
             "interval_convention": "[start_ms,end_ms)",
-            "counts": counts,
+            "counts": _counts(records),
             "label_sets": {services.LABELS_VERSION: services.PHASES},
             "records": records,
         }

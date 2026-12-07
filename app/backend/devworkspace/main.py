@@ -223,20 +223,15 @@ def annotation_export(format: Literal["csv", "json"], asset_id: list[str] | None
     value = annotation_exports.build(asset_id)
     if asset_id and len(value["records"]) < len(set(asset_id)):
         raise ValueError("Some selected recordings have no saved labeled annotation.")
-    content = annotation_exports.render(value, format)
-    name = (
-        "all"
-        if not asset_id
-        else asset_id[0]
-        if len(set(asset_id)) == 1
-        else (f"{len(set(asset_id))}-recordings")
-    )
-    filename = f"annotations_{name}_{value['exported_at'][:10]}.{format}"
+    content, filename, media_type = annotation_exports.package(value, format, asset_id)
+    fallback = filename.encode("ascii", "replace").decode().replace("?", "_").replace('"', "_")
     return Response(
         content,
-        media_type="text/csv" if format == "csv" else "application/json",
+        media_type=media_type,
         headers={
-            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Content-Disposition": (
+                f"attachment; filename=\"{fallback}\"; filename*=UTF-8''{quote(filename)}"
+            ),
             "Cache-Control": "no-store",
         },
     )

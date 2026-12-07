@@ -190,9 +190,12 @@ def test_annotation_export_csv_json_and_partial_labels(client, video):
     assert client.put(endpoint, json=body).status_code == 200
     saved_file = WORK / "annotations" / asset["id"] / "draft.json"
     before = saved_file.read_bytes()
+    from urllib.parse import quote
+
     response = client.get(export + "&format=json")
     assert response.status_code == 200
     assert "attachment" in response.headers["content-disposition"]
+    assert f"filename*=UTF-8''{quote(renamed.stem + '.json')}" in response.headers["content-disposition"]
     value = response.json()
     assert value["counts"]["recording_count"] == 1
     assert value["counts"]["unlabeled_count"] == 1
@@ -204,6 +207,7 @@ def test_annotation_export_csv_json_and_partial_labels(client, video):
     assert "study" not in record
     assert str(DATA) not in response.text
     csv_response = client.get(export + "&format=csv")
+    assert f"filename*=UTF-8''{quote(renamed.stem + '.csv')}" in csv_response.headers["content-disposition"]
     rows = list(csv.DictReader(io.StringIO(csv_response.content.decode("utf-8-sig"))))
     assert len(rows) == 2
     assert rows[0]["video_id"] == renamed.name
@@ -228,10 +232,21 @@ def test_annotation_bulk_export_all_folders_excludes_blank_drafts(client, video)
             client.put(url, json={"revision": 0, "intervals": draft["intervals"]}).status_code
             == 200
         )
+    import io
+    import json
+    import zipfile
+
     summary = client.get("/api/annotations/export-summary").json()
     assert summary["recording_count"] == 2
     assert summary["segment_count"] == 2
-    records = client.get("/api/annotations/export?format=json").json()["records"]
+    response = client.get("/api/annotations/export?format=json")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/zip"
+    assert "annotations_all_" in response.headers["content-disposition"]
+    assert '.zip"' in response.headers["content-disposition"]
+    with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        assert sorted(archive.namelist()) == ["sample.json", "second.json"]
+        records = [json.loads(archive.read(name))["records"][0] for name in archive.namelist()]
     assert {r["video_id"] for r in records} == {first["path"], "test/second.mp4"}
     assert all(r["intervals"][0]["phase"] == "unclear" for r in records)
     assert client.get("/api/annotations/export?format=xml").status_code == 422
@@ -322,7 +337,7 @@ def test_annotation_export_selected_recordings(client, video):
     second = assets["second.mp4"]["id"]
     response = client.get(f"/api/annotations/export?format=json&asset_id={second}")
     assert [r["video_id"] for r in response.json()["records"]] == ["second.mp4"]
-    assert f"annotations_{second}_" in response.headers["content-disposition"]
+    assert 'filename="second.json"' in response.headers["content-disposition"]
     both = "&".join(f"asset_id={assets[p]['id']}" for p in ("sample.mp4", "second.mp4"))
     response = client.get(f"/api/annotations/export?format=csv&{both}")
     assert "annotations_2-recordings_" in response.headers["content-disposition"]

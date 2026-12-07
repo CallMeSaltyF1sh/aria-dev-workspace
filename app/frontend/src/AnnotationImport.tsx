@@ -130,10 +130,10 @@ export function AnnotationImport() {
               <span>
                 <strong>Choose a file</strong> or drag it here
               </span>
-              <span className="small muted">CSV or JSON, up to 20 MB</span>
+              <span className="small muted">CSV, JSON, or ZIP, up to 20 MB</span>
               <input
                 type="file"
-                accept=".json,.csv,application/json,text/csv"
+                accept=".json,.csv,.zip,application/json,text/csv,application/zip"
                 disabled={busy}
                 onChange={(e) => void choose(e.target.files?.[0])}
               />

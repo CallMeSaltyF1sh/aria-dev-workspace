@@ -10,6 +10,8 @@ import hashlib
 import io
 import json
 import uuid
+import zipfile
+from pathlib import PurePosixPath
 
 from . import services
 from .storage import LOCK, WORK, asset_row, atomic_bytes, atomic_json, draft_path, read_json
@@ -21,13 +23,45 @@ FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
 def parse(content: bytes):
     if len(content) > MAX_BYTES:
         raise ValueError("Import file is larger than 20 MB.")
+    if content[:4] == b"PK\x03\x04":
+        return parse_zip(content)
     try:
         text = content.decode("utf-8-sig")
     except UnicodeDecodeError as error:
-        raise ValueError("Import file must be UTF-8 JSON or CSV.") from error
+        raise ValueError("Import file must be UTF-8 JSON, CSV, or a ZIP of JSON exports.") from error
     if text.lstrip().startswith("{"):
         return parse_json(text)
     return parse_csv(text)
+
+
+def parse_zip(content: bytes):
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(content))
+    except zipfile.BadZipFile as error:
+        raise ValueError("Invalid ZIP archive.") from error
+    records = []
+    total_bytes = 0
+    with archive:
+        for info in sorted(archive.infolist(), key=lambda item: item.filename):
+            if info.is_dir():
+                continue
+            parts = PurePosixPath(info.filename).parts
+            if not parts or "__MACOSX" in parts or parts[-1].startswith("."):
+                continue
+            if not info.filename.lower().endswith(".json"):
+                continue
+            total_bytes += info.file_size
+            if total_bytes > MAX_BYTES:
+                raise ValueError("Extracted ZIP contents are larger than 20 MB.")
+            raw = archive.read(info)
+            try:
+                text = raw.decode("utf-8-sig")
+            except UnicodeDecodeError as error:
+                raise ValueError(f"ZIP entry {info.filename} is not valid UTF-8 JSON.") from error
+            records.extend(parse_json(text))
+    if not records:
+        raise ValueError("ZIP archive contains no annotation JSON files.")
+    return records
 
 
 def parse_json(text):

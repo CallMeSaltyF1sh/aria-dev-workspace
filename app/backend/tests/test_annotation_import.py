@@ -207,3 +207,33 @@ def test_interrupted_import_journal_is_recovered(client, video):
     assert json.loads((folder / "journal.json").read_text())["state"] == "rolled_back"
     annotation_imports.recover_pending()  # Recovery is idempotent.
     assert path.read_bytes() == before
+
+
+def test_multi_json_zip_export_round_trip(client, video):
+    import io
+    import zipfile
+
+    (DATA / "a").mkdir()
+    (DATA / "b").mkdir()
+    video.rename(DATA / "a" / "P1_shirt_20261207.mp4")
+    shutil.copyfile(DATA / "a" / "P1_shirt_20261207.mp4", DATA / "b" / "P1_shirt_20261207.mp4")
+    assets = client.post("/api/scan").json()["assets"]
+    for asset, phase in zip(assets, ("P1", "P2")):
+        url = f"/api/assets/{asset['id']}/annotation"
+        draft = client.get(url).json()
+        draft["intervals"][0]["phase"] = phase
+        assert (
+            client.put(url, json={"revision": 0, "intervals": draft["intervals"]}).status_code
+            == 200
+        )
+    content = export(client, "json")
+    with zipfile.ZipFile(io.BytesIO(content)) as archive:
+        assert sorted(archive.namelist()) == [
+            "a/P1_shirt_20261207.json",
+            "b/P1_shirt_20261207.json",
+        ]
+    reset_annotations(client)
+    preview = upload(client, "/api/annotations/import-preview", content).json()
+    assert preview["counts"]["new"] == 2, preview
+    result = upload(client, "/api/annotations/import", content, token=preview["token"]).json()
+    assert result == {"imported": 2, "skipped": 0}
