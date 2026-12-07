@@ -15,13 +15,13 @@ body {
 }
 button,
 input,
-select {
+[data-ui='select'] {
   font: inherit;
 }
 button,
 a,
 input,
-select {
+[data-ui='select'] {
   outline-offset: 3px;
 }
 button {
@@ -184,7 +184,7 @@ tbody tr:hover {
   background: #fafafa;
 }
 input:not([type='checkbox']):not([type='range']),
-select {
+[data-ui='select'] {
   padding: 8px 10px;
   min-height: 35px;
   border: 1px solid #dedede;
@@ -209,7 +209,7 @@ label.check {
   gap: 8px;
 }
 label input:not([type='checkbox']),
-label select {
+label [data-ui='select'] {
   width: 100%;
 }
 .overlay {

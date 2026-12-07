@@ -1,3 +1,4 @@
+import { Select, SelectOption } from './Select'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -286,26 +287,26 @@ export function VrsConvertModal({
             <span>Output folder (MP4)</span>
           </div>
           <div className={styles.destBox}>
-            <select
+            <Select
               aria-label="Output folder"
               disabled={busy}
               value={destMode}
-              onChange={(e) => setDestMode(e.target.value)}
+              onValueChange={(value) => setDestMode(value)}
             >
               {existingFolders.map((folder) => (
-                <option key={folder.id} value={folder.path}>
+                <SelectOption key={folder.id} value={folder.path}>
                   {folder.name} — {folder.path}
-                </option>
+                </SelectOption>
               ))}
               {firstDir && (
-                <option value={SAME_DIR_TOKEN}>
+                <SelectOption value={SAME_DIR_TOKEN}>
                   {single
                     ? `Same folder as VRS (${firstDir})`
                     : 'Same folder as each VRS file'}
-                </option>
+                </SelectOption>
               )}
-              <option value={CUSTOM_DIR_TOKEN}>Custom path…</option>
-            </select>
+              <SelectOption value={CUSTOM_DIR_TOKEN}>Custom path…</SelectOption>
+            </Select>
             {destMode === CUSTOM_DIR_TOKEN && (
               <div className={styles.pathRow}>
                 <input
@@ -362,26 +363,24 @@ export function VrsConvertModal({
                     Smaller files convert and load faster; never upscaled
                   </span>
                 </div>
-                <select
+                <Select
                   aria-label="Video resolution"
                   disabled={busy}
                   value={draft.width ?? ''}
-                  onChange={(e) =>
+                  onValueChange={(value) =>
                     setDraft({
                       ...draft,
-                      width: e.target.value
-                        ? (Number(e.target.value) as Width)
-                        : null,
+                      width: value ? (Number(value) as Width) : null,
                     })
                   }
                 >
-                  <option value="">Original</option>
+                  <SelectOption value="">Original</SelectOption>
                   {WIDTHS.map((w) => (
-                    <option key={w} value={w}>
+                    <SelectOption key={w} value={w}>
                       {w} × {(w * 3) / 4}
-                    </option>
+                    </SelectOption>
                   ))}
-                </select>
+                </Select>
               </div>
             </div>
 

@@ -1,3 +1,4 @@
+import { Select, SelectOption } from './Select'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -223,33 +224,33 @@ function NewBatch({ onClose }: { onClose: () => void }) {
           </label>
           <label>
             Prompt
-            <select
+            <Select
               value={prompt}
-              onChange={(e) => field('prompt_id', e.target.value)}
+              onValueChange={(value) => field('prompt_id', value)}
               disabled={busy}
             >
-              <option value="" disabled>
+              <SelectOption value="" disabled>
                 Choose prompt
-              </option>
+              </SelectOption>
               {prompts.data?.map((item) => (
-                <option key={item.id} value={item.id}>
+                <SelectOption key={item.id} value={item.id}>
                   {item.id} · {item.name}
-                </option>
+                </SelectOption>
               ))}
-            </select>
+            </Select>
           </label>
           <label>
             Mode
-            <select
+            <Select
               value={settings.mode}
-              onChange={(e) =>
-                field('mode', e.target.value as VlmSettings['mode'])
+              onValueChange={(value) =>
+                field('mode', value as VlmSettings['mode'])
               }
               disabled={busy}
             >
-              <option value="two_stage">Two-stage (0.1 s)</option>
-              <option value="slide">Sliding window</option>
-            </select>
+              <SelectOption value="two_stage">Two-stage (0.1 s)</SelectOption>
+              <SelectOption value="slide">Sliding window</SelectOption>
+            </Select>
           </label>
           <label>
             Image width (px)
@@ -267,41 +268,38 @@ function NewBatch({ onClose }: { onClose: () => void }) {
             <>
               <label>
                 Prediction step
-                <select
+                <Select
                   value={settings.step_ms}
-                  onChange={(e) =>
-                    field(
-                      'step_ms',
-                      Number(e.target.value) as VlmSettings['step_ms'],
-                    )
+                  onValueChange={(value) =>
+                    field('step_ms', Number(value) as VlmSettings['step_ms'])
                   }
                   disabled={busy}
                 >
                   {[500, 1000, 2000].map((value) => (
-                    <option value={value} key={value}>
+                    <SelectOption value={value} key={value}>
                       {value / 1000} s
-                    </option>
+                    </SelectOption>
                   ))}
-                </select>
+                </Select>
               </label>
               <label>
                 Context ±
-                <select
+                <Select
                   value={settings.context_ms}
-                  onChange={(e) =>
+                  onValueChange={(value) =>
                     field(
                       'context_ms',
-                      Number(e.target.value) as VlmSettings['context_ms'],
+                      Number(value) as VlmSettings['context_ms'],
                     )
                   }
                   disabled={busy}
                 >
                   {[0, 1000, 2000, 4000].map((value) => (
-                    <option value={value} key={value}>
+                    <SelectOption value={value} key={value}>
                       {value / 1000} s
-                    </option>
+                    </SelectOption>
                   ))}
-                </select>
+                </Select>
               </label>
             </>
           )}
@@ -320,17 +318,17 @@ function NewBatch({ onClose }: { onClose: () => void }) {
           {chosenModel?.reasoning && (
             <label>
               Reasoning
-              <select
+              <Select
                 value={settings.reasoning}
-                onChange={(e) =>
-                  field('reasoning', e.target.value as VlmSettings['reasoning'])
+                onValueChange={(value) =>
+                  field('reasoning', value as VlmSettings['reasoning'])
                 }
                 disabled={busy}
               >
-                <option value="off">Off</option>
-                <option value="low">Low (≤8k)</option>
-                <option value="medium">Medium (≤16k)</option>
-              </select>
+                <SelectOption value="off">Off</SelectOption>
+                <SelectOption value="low">Low (≤8k)</SelectOption>
+                <SelectOption value="medium">Medium (≤16k)</SelectOption>
+              </Select>
             </label>
           )}
         </div>
@@ -399,24 +397,24 @@ function NewBatch({ onClose }: { onClose: () => void }) {
                 </span>
               </label>
               {asset.id in selected && (
-                <select
+                <Select
                   aria-label={`Garment for ${asset.path}`}
                   value={selected[asset.id]}
                   required
                   disabled={busy}
-                  onChange={(e) =>
+                  onValueChange={(value) =>
                     setSelected((current) => ({
                       ...current,
-                      [asset.id]: e.target.value,
+                      [asset.id]: value,
                     }))
                   }
                 >
-                  <option value="" disabled>
+                  <SelectOption value="" disabled>
                     Garment
-                  </option>
-                  <option value="shirt">Shirt</option>
-                  <option value="jacket">Jacket</option>
-                </select>
+                  </SelectOption>
+                  <SelectOption value="shirt">Shirt</SelectOption>
+                  <SelectOption value="jacket">Jacket</SelectOption>
+                </Select>
               )}
             </div>
           ))}
