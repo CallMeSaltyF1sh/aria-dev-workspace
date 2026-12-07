@@ -269,7 +269,8 @@ def video(provider, rgb, stamps, folder, audio, settings, progress):
         arguments += ["-i", str(audio), "-map", "0:v", "-map", "1:a", "-af", filters]
         arguments += ["-c:a", "aac", "-b:a", "192k"]
     arguments += ["-fps_mode", "passthrough", "-video_track_timescale", "1000000"]
-    arguments += ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
+    # Disable B-frames so VFR microsecond timestamps never lose a trailing reordered frame.
+    arguments += ["-c:v", "libx264", "-bf", "0", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
     media.command(arguments + ["-y", str(output)], timeout=3600)
     shutil.rmtree(images)
     decoded = media.mp4_times(str(output), str(output.stat().st_mtime_ns))
