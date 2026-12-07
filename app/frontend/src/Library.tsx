@@ -277,12 +277,17 @@ export function LibraryPage({
                 <Menu.Root>
                   <Menu.Trigger
                     className="iconButton"
+                    data-dropdown-trigger=""
                     aria-label={'Manage ' + folder.name}
                   >
                     <IconDots size={16} />
                   </Menu.Trigger>
                   <Menu.Portal>
-                    <Menu.Content className="dropdown">
+                    <Menu.Content
+                      className="dropdown"
+                      sideOffset={6}
+                      data-dropdown-content=""
+                    >
                       <Menu.Item onSelect={() => openRenameDialog(folder)}>
                         Rename label
                       </Menu.Item>

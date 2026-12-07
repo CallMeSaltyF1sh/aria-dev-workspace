@@ -26,8 +26,8 @@
   padding: 6px;
   background: white;
   border: 1px solid #e5e5e5;
-  border-radius: 8px;
-  box-shadow: 0 8px 24px #00000014;
+  border-radius: 6px;
+  box-shadow: 0 4px 18px #0002;
 }
 .label {
   padding: 8px;
@@ -50,15 +50,15 @@
 }
 
 .trigger:hover:not(:disabled) {
-  background: #fafafa;
-  border-color: #bfbfbf;
+  background: #f5f5f5;
+  border-color: #dedede;
 }
 .trigger:focus-visible {
   outline: 2px solid #171717;
   outline-offset: 2px;
 }
 .trigger[data-state='open'] {
-  border-color: #171717;
+  border-color: #bfbfbf;
 }
 .item[data-state='checked'] {
   background: #f5f5f5;

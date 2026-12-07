@@ -910,16 +910,22 @@ function RunResult({
                 <Menu.Trigger
                   className={styles.comparisonTrigger}
                   aria-label="Comparison results"
+                  data-dropdown-trigger=""
                 >
                   {selectedComparisons.length
                     ? `${selectedComparisons.length} selected`
                     : 'Select results'}
-                  <IconChevronDown size={14} />
+                  <IconChevronDown
+                    size={14}
+                    data-dropdown-chevron=""
+                    aria-hidden="true"
+                  />
                 </Menu.Trigger>
                 <Menu.Portal>
                   <Menu.Content
                     className={`${pickerStyles.menu} ${styles.comparisonMenu}`}
-                    sideOffset={4}
+                    data-dropdown-content=""
+                    sideOffset={6}
                     align="end"
                   >
                     {!candidates.length && (

@@ -41,6 +41,7 @@ export function VlmExport({
         <Menu.Trigger asChild>
           <button
             type="button"
+            data-dropdown-trigger=""
             className={`${styles.trigger}${emphasized ? ' primary' : ''}`}
             disabled={busy !== null}
             aria-label={
@@ -60,6 +61,7 @@ export function VlmExport({
               size={14}
               stroke={1.75}
               className={styles.chevron}
+              data-dropdown-chevron=""
               aria-hidden
             />
           </button>
@@ -67,6 +69,7 @@ export function VlmExport({
         <Menu.Portal>
           <Menu.Content
             className={`dropdown ${styles.menu}`}
+            data-dropdown-content=""
             align="end"
             sideOffset={6}
           >

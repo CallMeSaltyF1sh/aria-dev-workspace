@@ -40,13 +40,26 @@ export function ModelPicker({
   const selected = options.find((option) => option.id === value)
   return (
     <Menu.Root>
-      <Menu.Trigger className={styles.trigger} aria-label="Model">
+      <Menu.Trigger
+        className={styles.trigger}
+        aria-label="Model"
+        data-dropdown-trigger=""
+      >
         {selected && <ProviderIcon provider={selected.provider} />}
         <span>{selected?.model || 'Choose model'}</span>
-        <IconChevronDown size={14} aria-hidden="true" />
+        <IconChevronDown
+          size={14}
+          aria-hidden="true"
+          data-dropdown-chevron=""
+        />
       </Menu.Trigger>
       <Menu.Portal>
-        <Menu.Content className={styles.menu} sideOffset={4} align="start">
+        <Menu.Content
+          className={styles.menu}
+          sideOffset={6}
+          align="start"
+          data-dropdown-content=""
+        >
           <Menu.RadioGroup value={value} onValueChange={onChange}>
             {PROVIDERS.filter((provider) =>
               options.some((option) => option.provider === provider),

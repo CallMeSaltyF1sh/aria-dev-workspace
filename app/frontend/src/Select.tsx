@@ -82,17 +82,23 @@ export function Select({
         className={`${styles.trigger}${className ? ' ' + className : ''}`}
         style={style}
         data-ui="select"
+        data-dropdown-trigger=""
       >
         <Primitive.Value placeholder={placeholder} />
         <Primitive.Icon className={styles.icon}>
-          <IconChevronDown size={14} aria-hidden="true" />
+          <IconChevronDown
+            size={14}
+            aria-hidden="true"
+            data-dropdown-chevron=""
+          />
         </Primitive.Icon>
       </Primitive.Trigger>
       <Primitive.Portal>
         <Primitive.Content
           className={styles.content}
+          data-dropdown-content=""
           position="popper"
-          sideOffset={4}
+          sideOffset={6}
           collisionPadding={8}
         >
           <Primitive.ScrollUpButton className={styles.scrollButton}>
