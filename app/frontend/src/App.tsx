@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -19,6 +19,22 @@ import { VrsPage } from './VrsConvert'
 import styles from './App.module.css'
 
 export function App() {
+  useEffect(() => {
+    const pointer = () => {
+      document.documentElement.dataset.inputModality = 'pointer'
+    }
+    const keyboard = (event: KeyboardEvent) => {
+      if (!['Shift', 'Control', 'Alt', 'Meta'].includes(event.key))
+        document.documentElement.dataset.inputModality = 'keyboard'
+    }
+    document.addEventListener('pointerdown', pointer, true)
+    document.addEventListener('keydown', keyboard, true)
+    return () => {
+      document.removeEventListener('pointerdown', pointer, true)
+      document.removeEventListener('keydown', keyboard, true)
+      delete document.documentElement.dataset.inputModality
+    }
+  }, [])
   const location = useLocation()
   const client = useQueryClient()
   const [scanError, setScanError] = useState('')

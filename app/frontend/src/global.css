@@ -10,8 +10,17 @@
 * {
   box-sizing: border-box;
 }
+html {
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+}
 body {
   margin: 0;
+}
+/* The root already reserves the scrollbar: do not compensate for it twice on menus/modals. */
+html body[data-scroll-locked] {
+  margin-right: 0 !important;
+  --removed-body-scroll-bar-size: 0px;
 }
 button,
 input,
@@ -277,8 +286,11 @@ figure {
 [data-dropdown-trigger][data-state='open'] [data-dropdown-chevron] {
   transform: rotate(180deg);
 }
-[data-dropdown-trigger]:focus-visible {
-  outline: 2px solid #171717;
+[data-dropdown-trigger]:focus {
+  outline: none;
+}
+html[data-input-modality='keyboard'] [data-dropdown-trigger]:focus-visible {
+  outline: 2px solid #bfbfbf;
   outline-offset: 2px;
 }
 [data-dropdown-content] {
