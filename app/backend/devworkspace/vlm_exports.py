@@ -82,7 +82,7 @@ def build(refs=None):
             "kind": "vlm_run_export",
             "exported_at": datetime.now(UTC).isoformat(),
             "interval_convention": "[start_ms,end_ms)",
-            "label_sets": {"dressing-v1": services.PHASES},
+            "label_sets": {services.LABELS_VERSION: services.PHASES},
         },
         records,
     )

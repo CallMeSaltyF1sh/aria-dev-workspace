@@ -13,6 +13,7 @@ export function Annotation({
   phases,
   currentMs,
   onSeek,
+  onStep,
   onDirty,
   registerSave,
   registerAdd,
@@ -21,6 +22,7 @@ export function Annotation({
   phases: Library['phases']
   currentMs?: number
   onSeek?: (ms: number) => void
+  onStep?: (delta: -1 | 1) => void
   onDirty: (dirty: boolean) => void
   registerSave: (save: () => Promise<boolean>) => void
   registerAdd: (add: (atMs: number) => void) => void
@@ -132,6 +134,13 @@ export function Annotation({
           removeBoundary(selected)
           return
         }
+      } else if (
+        onStep &&
+        (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+      ) {
+        event.preventDefault()
+        onStep(event.key === 'ArrowLeft' ? -1 : 1)
+        return
       }
 
       if (event.key === '[') {
@@ -152,6 +161,8 @@ export function Annotation({
         '2': 'P2',
         '3': 'P3',
         '4': 'P4',
+        '5': 'P5',
+        '6': 'P6',
         u: 'unclear',
         U: 'unclear',
       }
@@ -171,6 +182,7 @@ export function Annotation({
     disabled,
     intervals,
     onSeek,
+    onStep,
     phases,
     removeBoundary,
     selected,

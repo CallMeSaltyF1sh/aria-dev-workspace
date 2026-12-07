@@ -18,7 +18,7 @@ const SECTIONS = [
   [
     'phases',
     'Phase definitions',
-    'One label per line, starting with P0, P1, P2, P3, P4 and unclear.',
+    'One label per line, starting with P0, P1, P2, P3, P4, P5, P6 and unclear.',
   ],
   [
     'guidance',

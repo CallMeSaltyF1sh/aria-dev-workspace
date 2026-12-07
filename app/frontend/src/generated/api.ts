@@ -1134,7 +1134,7 @@ export interface components {
       /** End Ms */
       end_ms: number
       /** Phase */
-      phase: ('P0' | 'P1' | 'P2' | 'P3' | 'P4' | 'unclear') | null
+      phase: ('P0' | 'P1' | 'P2' | 'P3' | 'P4' | 'P5' | 'P6' | 'unclear') | null
     }
     /** IntervalOutput */
     IntervalOutput: {
@@ -1143,7 +1143,7 @@ export interface components {
       /** End Ms */
       end_ms: number
       /** Phase */
-      phase: ('P0' | 'P1' | 'P2' | 'P3' | 'P4' | 'unclear') | null
+      phase: ('P0' | 'P1' | 'P2' | 'P3' | 'P4' | 'P5' | 'P6' | 'unclear') | null
     }
     /** JobOutput */
     JobOutput: {

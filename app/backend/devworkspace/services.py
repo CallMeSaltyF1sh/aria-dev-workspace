@@ -32,12 +32,15 @@ from .storage import (
 
 POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="media")
 CANCEL_EVENTS: dict[str, threading.Event] = {}
+LABELS_VERSION = "dressing-v2"
 PHASES = {
-    "P0": {"name": "No garment action", "color": "#e4e4e7"},
-    "P1": {"name": "Acquire garment", "color": "#f9e5ac"},
-    "P2": {"name": "Orient garment", "color": "#fbd4bc"},
-    "P3": {"name": "Position garment", "color": "#c7ddff"},
-    "P4": {"name": "Adjust / fasten garment", "color": "#c5eadc"},
+    "P0": {"name": "No Task Action", "color": "#e4e4e7"},
+    "P1": {"name": "Locate Mannequin", "color": "#d9f0a3"},
+    "P2": {"name": "Acquire Garment", "color": "#f9e5ac"},
+    "P3": {"name": "Orient Garment", "color": "#fbd4bc"},
+    "P4": {"name": "Position Garment", "color": "#c7ddff"},
+    "P5": {"name": "Adjust Garment", "color": "#c5eadc"},
+    "P6": {"name": "Fasten Garment", "color": "#fbcfe8"},
     "unclear": {"name": "Action cannot be identified", "color": "#e6d8f7"},
 }
 
@@ -321,7 +324,7 @@ def get_draft(asset_id):
         "duration_ms": duration,
         "revision": 0,
         "schema_version": 1,
-        "labels_version": "dressing-v1",
+        "labels_version": LABELS_VERSION,
         "time_basis": asset["info"].get("time_basis", "media_time"),
         "intervals": [{"start_ms": 0, "end_ms": duration, "phase": None}],
         "source_changed": False,

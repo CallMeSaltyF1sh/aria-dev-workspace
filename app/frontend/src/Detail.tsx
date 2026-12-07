@@ -413,6 +413,14 @@ export function DetailPage({
             phases={library.phases}
             currentMs={current}
             onSeek={seek}
+            onStep={
+              tab === 'video'
+                ? (delta) => {
+                    video.current?.pause()
+                    step(delta)
+                  }
+                : undefined
+            }
             onDirty={setDirty}
             registerSave={registerSave}
             registerAdd={registerAdd}

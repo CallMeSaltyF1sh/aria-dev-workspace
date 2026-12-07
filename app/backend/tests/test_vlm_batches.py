@@ -34,7 +34,7 @@ def test_batch_creates_linked_runs_and_freezes_prompt(client, video, monkeypatch
     batch = finished(client, response.json()["id"])
     assert batch["status"] == "completed"
     assert batch["completed"] == batch["total"] == 2
-    assert batch["settings"]["prompt_id"] == "v1"
+    assert batch["settings"]["prompt_id"] == "v2"
     for child in batch["children"]:
         run = client.get(f"/api/assets/{child['asset_id']}/vlm/{child['run_id']}").json()
         assert run["settings"]["batch_id"] == batch["id"]

@@ -114,8 +114,8 @@ export function AnnotationInspector({
           ) : (
             <span className={styles.shortcutHint}>
               <kbd className={styles.kbd}>Space</kbd> play ·{' '}
-              <kbd className={styles.kbd}>,</kbd>
-              <kbd className={styles.kbd}>.</kbd> frame ·{' '}
+              <kbd className={styles.kbd}>←</kbd>
+              <kbd className={styles.kbd}>→</kbd> frame ·{' '}
               <kbd className={styles.kbd}>[</kbd>
               <kbd className={styles.kbd}>]</kbd> segment
             </span>

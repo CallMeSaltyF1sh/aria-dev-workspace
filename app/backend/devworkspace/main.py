@@ -396,7 +396,7 @@ def timestamps(asset_id: str):
 class Interval(BaseModel):
     start_ms: int = Field(ge=0)
     end_ms: int = Field(gt=0)
-    phase: Literal["P0", "P1", "P2", "P3", "P4", "unclear"] | None
+    phase: Literal["P0", "P1", "P2", "P3", "P4", "P5", "P6", "unclear"] | None
 
 
 class DraftInput(BaseModel):

@@ -40,13 +40,13 @@ BOUNDARY_RADIUS_MS = 1200
 
 class Answer(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
-    label: Literal["P0", "P1", "P2", "P3", "P4", "unclear"]
+    label: Literal["P0", "P1", "P2", "P3", "P4", "P5", "P6", "unclear"]
     reason: str = Field(min_length=1, max_length=2000)
 
 
 class CoarseItem(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    label: Literal["P0", "P1", "P2", "P3", "P4", "unclear"]
+    label: Literal["P0", "P1", "P2", "P3", "P4", "P5", "P6", "unclear"]
     start_s: float = Field(ge=0)
     end_s: float = Field(gt=0)
     reason: str = Field(min_length=1, max_length=2000)

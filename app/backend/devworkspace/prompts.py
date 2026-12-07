@@ -15,21 +15,39 @@ from pathlib import Path
 
 DIR = Path(os.environ.get("PROMPTS_DIR", Path(__file__).resolve().parents[3] / "prompts"))
 EDITABLE = ("context", "phases", "guidance")
-LABELS = ["P0", "P1", "P2", "P3", "P4", "unclear"]
+LABELS = ["P0", "P1", "P2", "P3", "P4", "P5", "P6", "unclear"]
+LEGACY_LABELS = ["P0", "P1", "P2", "P3", "P4", "unclear"]
 
 INPUT = """The clip is shown as {n} frames in time order, one every {step:g} s. Each frame is preceded
 by its timestamp. The frame marked [TARGET] is at t={target:.2f} s; the other frames are
 context only."""
 TASK = "Classify the action at the TARGET frame into exactly one phase:"
-OUTPUT = """Return only a JSON object in this format:
-{{"label": "P0" | "P1" | "P2" | "P3" | "P4" | "unclear",
- "reason": "<one short sentence describing the visible action at the TARGET frame>"}}"""
 EXAMPLE = {"garment": "jacket", "n": 9, "step": 0.5, "target": 12.3}
+
+
+def _labels_for(value):
+    phases = value.get("phases", "")
+    if all(re.search(rf"^{label}\b", phases, re.M) for label in LABELS):
+        return LABELS
+    return LEGACY_LABELS
+
+
+def _label_union(labels):
+    return " | ".join(f'"{label}"' for label in labels)
+
+
+def _output_format(labels):
+    return (
+        "Return only a JSON object in this format:\n"
+        f'{{{{"label": {_label_union(labels)},\n'
+        ' "reason": "<one short sentence describing the visible action at the TARGET frame>"}}'
+    )
 
 
 def template(value):
     """Full template with `{garment}`, `{n}`, `{step}`, `{target}` and `{phases}` holes."""
-    return f"{value['context']}\n{INPUT}\n\n{TASK}\n{{phases}}\n\n{value['guidance']}\n\n{OUTPUT}"
+    output = _output_format(_labels_for(value))
+    return f"{value['context']}\n{INPUT}\n\n{TASK}\n{{phases}}\n\n{value['guidance']}\n\n{output}"
 
 
 def content_hash(value):
@@ -45,6 +63,7 @@ def render(value, garment, n, step, target):
 def render_coarse(value, garment, duration_s, n, step):
     context = value["context"].format(garment=garment)
     guidance = value["guidance"].format(garment=garment)
+    label_union = _label_union(_labels_for(value))
     return f"""{context}
 The full recording ({duration_s:.1f} s total) is shown as {n} frames in chronological order, sampled every {step:g} s. Each frame is preceded by its timestamp.
 
@@ -57,7 +76,7 @@ Labelling guidance:
 
 Return only a JSON object in this format:
 {{"segments": [
-  {{"label": "P0" | "P1" | "P2" | "P3" | "P4" | "unclear",
+  {{"label": {label_union},
     "start_s": <number>,
     "end_s": <number>,
     "reason": "<one short sentence summarizing the visible action in this segment>"}}
@@ -85,7 +104,7 @@ Return only a JSON object in this format:
   "reason": "<one short sentence describing the exact visual cue at transition_s>"}}"""
 
 
-def check(value):
+def check(value, *, allow_legacy=False):
     for key in EDITABLE:
         text = value.get(key)
         if not isinstance(text, str) or not text.strip():
@@ -100,6 +119,10 @@ def check(value):
             )
     missing = [label for label in LABELS if not re.search(rf"^{label}\b", value["phases"], re.M)]
     if missing:
+        if allow_legacy and all(
+            re.search(rf"^{label}\b", value["phases"], re.M) for label in LEGACY_LABELS
+        ):
+            return
         raise ValueError(
             "Phases must define every label at the start of a line: " + ", ".join(missing)
         )
@@ -126,7 +149,7 @@ def get(prompt_id):
     if not path.is_file():
         raise FileNotFoundError("Prompt version not found.")
     value = json.loads(path.read_text())
-    check(value)
+    check(value, allow_legacy=True)
     return full(value)
 
 
