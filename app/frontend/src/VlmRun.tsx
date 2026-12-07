@@ -406,33 +406,35 @@ export function VlmPanel({
           <section className="card">
             <div className="cardHead">
               <h2>Results</h2>
-              <select
-                aria-label="VLM run"
-                value={runId}
-                onChange={(e) => {
-                  setParams(
-                    (current) => {
-                      current.set('run', e.target.value)
-                      return current
-                    },
-                    { replace: true },
-                  )
-                }}
-              >
-                {runs.data.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {new Date(r.created_at).toLocaleString()} ·{' '}
-                    {providerName(r.provider)} · {String(r.settings.model)}
-                    {reasoningLabel(r.settings.reasoning)
-                      ? ` (reasoning: ${reasoningLabel(r.settings.reasoning)})`
-                      : ''}{' '}
-                    · {r.mode === 'two_stage' ? 'two-stage' : 'slide'} ·{' '}
-                    {String(r.settings.prompt_id ?? 'v1')} · {r.counts.valid}{' '}
-                    valid
-                  </option>
-                ))}
-              </select>
-              {runId && <VlmExport runs={[asset.id + '/' + runId]} />}
+              <div className={styles.resultActions}>
+                <select
+                  aria-label="VLM run"
+                  value={runId}
+                  onChange={(e) => {
+                    setParams(
+                      (current) => {
+                        current.set('run', e.target.value)
+                        return current
+                      },
+                      { replace: true },
+                    )
+                  }}
+                >
+                  {runs.data.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {new Date(r.created_at).toLocaleString()} ·{' '}
+                      {providerName(r.provider)} · {String(r.settings.model)}
+                      {reasoningLabel(r.settings.reasoning)
+                        ? ` (reasoning: ${reasoningLabel(r.settings.reasoning)})`
+                        : ''}{' '}
+                      · {r.mode === 'two_stage' ? 'two-stage' : 'slide'} ·{' '}
+                      {String(r.settings.prompt_id ?? 'v1')} · {r.counts.valid}{' '}
+                      valid
+                    </option>
+                  ))}
+                </select>
+                {runId && <VlmExport runs={[asset.id + '/' + runId]} />}
+              </div>
             </div>
             {runId && (
               <RunResult
