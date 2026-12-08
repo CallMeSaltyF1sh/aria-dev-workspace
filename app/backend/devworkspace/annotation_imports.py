@@ -137,6 +137,126 @@ def parse_csv(text):
     return list(records.values())
 
 
+def parse_vlm_json_value(value):
+    try:
+        records = []
+        for record in value.get("records", []):
+            intervals = [
+                {
+                    "start_ms": int(i["start_ms"]),
+                    "end_ms": int(i["end_ms"]),
+                    "phase": i["phase"],
+                }
+                for i in record["phases"]
+            ]
+            duration_ms = max((i["end_ms"] for i in intervals), default=0)
+            records.append(
+                {
+                    "video_id": record["video_id"],
+                    "source_hash": record["source_hash"],
+                    "duration_ms": duration_ms,
+                    "labels_version": "vlm",
+                    "intervals": intervals,
+                    "source_kind": "vlm",
+                    "run_id": record.get("run_id"),
+                    "model": record.get("model"),
+                    "prompt_id": record.get("prompt_id"),
+                }
+            )
+        return records
+    except (KeyError, TypeError, ValueError) as error:
+        raise ValueError(f"Invalid VLM export record: {error}") from error
+
+
+def parse_vlm_csv(rows):
+    records = {}
+    try:
+        for row in rows:
+            if row["export_schema_version"] != "1":
+                raise ValueError("Unsupported export schema version.")
+            key = (unescape(row["video_id"]), row["source_hash"], row["run_id"])
+            record = records.setdefault(
+                key,
+                {
+                    "video_id": key[0],
+                    "source_hash": key[1],
+                    "duration_ms": 0,
+                    "labels_version": "vlm",
+                    "intervals": [],
+                    "source_kind": "vlm",
+                    "run_id": key[2],
+                    "model": unescape(row.get("model", "")),
+                    "prompt_id": unescape(row.get("prompt_id", "")),
+                },
+            )
+            end_ms = int(row["end_ms"])
+            record["duration_ms"] = max(record["duration_ms"], end_ms)
+            record["intervals"].append(
+                {
+                    "start_ms": int(row["start_ms"]),
+                    "end_ms": end_ms,
+                    "phase": row["phase"] or None,
+                }
+            )
+    except (KeyError, ValueError) as error:
+        raise ValueError(f"Invalid VLM export CSV: {error}") from error
+    return list(records.values())
+
+
+def parse_for_compare(content: bytes):
+    """Parse either human annotation exports or VLM run exports (JSON, CSV, or ZIP) for comparison."""
+    if len(content) > MAX_BYTES:
+        raise ValueError("Import file is larger than 20 MB.")
+    if content[:4] == b"PK\x03\x04":
+        try:
+            archive = zipfile.ZipFile(io.BytesIO(content))
+        except zipfile.BadZipFile as error:
+            raise ValueError("Invalid ZIP archive.") from error
+        records = []
+        total_bytes = 0
+        with archive:
+            for info in sorted(archive.infolist(), key=lambda item: item.filename):
+                if info.is_dir():
+                    continue
+                parts = PurePosixPath(info.filename).parts
+                if not parts or "__MACOSX" in parts or parts[-1].startswith("."):
+                    continue
+                lower = info.filename.lower()
+                if not (lower.endswith(".json") or lower.endswith(".csv")):
+                    continue
+                total_bytes += info.file_size
+                if total_bytes > MAX_BYTES:
+                    raise ValueError("Extracted ZIP contents are larger than 20 MB.")
+                records.extend(parse_for_compare(archive.read(info)))
+        if not records:
+            raise ValueError("ZIP archive contains no annotation or VLM export files.")
+        return records
+    try:
+        text = content.decode("utf-8-sig")
+    except UnicodeDecodeError as error:
+        raise ValueError(
+            "File must be UTF-8 JSON, CSV, or a ZIP of annotation/VLM exports."
+        ) from error
+    if text.lstrip().startswith("{"):
+        try:
+            value = json.loads(text)
+        except json.JSONDecodeError as error:
+            raise ValueError(f"Invalid JSON: {error}") from error
+        if (
+            isinstance(value, dict)
+            and value.get("kind") == "vlm_run_export"
+            and value.get("schema_version") == 1
+        ):
+            return parse_vlm_json_value(value)
+        return [record | {"source_kind": "human"} for record in parse_json(text)]
+    rows = list(csv.DictReader(io.StringIO(text, newline="")))
+    if rows and {"export_schema_version", "video_id", "source_hash", "run_id", "phase"} <= set(
+        rows[0]
+    ):
+        return parse_vlm_csv(rows)
+    return [record | {"source_kind": "human"} for record in parse_csv(text)]
+
+
 def match(record, assets):
     candidates = [a for a in assets if a["hash"] == record["source_hash"] and not a["missing"]]
     if len(candidates) > 1:

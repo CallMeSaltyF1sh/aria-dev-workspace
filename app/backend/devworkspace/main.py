@@ -251,6 +251,26 @@ def annotation_import(
     return annotation_imports.apply(file.file.read(), token, overwrite)
 
 
+@app.get("/api/annotations/records")
+def annotation_records():
+    return [
+        {
+            "video_id": record["video_id"],
+            "source_hash": record["source_hash"],
+            "duration_ms": record["duration_ms"],
+            "labels_version": record["labels_version"],
+            "intervals": record["intervals"],
+            "source_kind": "human",
+        }
+        for record in annotation_exports.build()["records"]
+    ]
+
+
+@app.post("/api/annotations/parse")
+def annotation_parse(file: UploadFile = File()):
+    return annotation_imports.parse_for_compare(file.file.read())
+
+
 class DirectoryInput(BaseModel):
     path: str
     new_name: str | None = None

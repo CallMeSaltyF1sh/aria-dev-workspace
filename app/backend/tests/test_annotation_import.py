@@ -237,3 +237,64 @@ def test_multi_json_zip_export_round_trip(client, video):
     assert preview["counts"]["new"] == 2, preview
     result = upload(client, "/api/annotations/import", content, token=preview["token"]).json()
     assert result == {"imported": 2, "skipped": 0}
+    parsed = upload(client, "/api/annotations/parse", content).json()
+    local = client.get("/api/annotations/records").json()
+    assert len(parsed) == 2 and len(local) == 2
+    assert {r["video_id"] for r in parsed} == {r["video_id"] for r in local}
+
+
+def test_compare_parse_accepts_vlm_json_csv_and_zip(client):
+    import io
+    import zipfile
+    from devworkspace import vlm_exports
+
+    vlm_value = {
+        "schema_version": 1,
+        "kind": "vlm_run_export",
+        "exported_at": "2026-12-08T12:00:00+00:00",
+        "interval_convention": "[start_ms,end_ms)",
+        "label_sets": {},
+        "counts": {"run_count": 1, "segment_count": 2},
+        "records": [
+            {
+                "video_id": "P01_01_20261202.mp4",
+                "asset_id": "a1",
+                "source_hash": "a" * 64,
+                "run_id": "run-1234",
+                "run_created_at": "2026-12-08T12:00:00+00:00",
+                "mode": "two_stage",
+                "provider": "self_hosted",
+                "model": "qwen2.5-vl",
+                "api_url": "",
+                "reasoning": "off",
+                "garment": "shirt",
+                "prompt_id": "v2",
+                "prompt_hash": "abc",
+                "run_status": "completed",
+                "counts": {},
+                "phases": [
+                    {"start_ms": 0, "end_ms": 1000, "phase": "P1"},
+                    {"start_ms": 1000, "end_ms": 2500, "phase": "P2"},
+                ],
+            }
+        ],
+    }
+    json_bytes = vlm_exports.render(vlm_value, "json")
+    csv_bytes = vlm_exports.render(vlm_value, "csv")
+    zip_stream = io.BytesIO()
+    with zipfile.ZipFile(zip_stream, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("run1.json", json_bytes)
+        archive.writestr("run2.csv", csv_bytes)
+
+    for payload, expected_count in ((json_bytes, 1), (csv_bytes, 1), (zip_stream.getvalue(), 2)):
+        res = upload(client, "/api/annotations/parse", payload)
+        assert res.status_code == 200, res.text
+        items = res.json()
+        assert len(items) == expected_count
+        assert items[0]["source_kind"] == "vlm"
+        assert items[0]["duration_ms"] == 2500
+        assert items[0]["model"] == "qwen2.5-vl"
+        assert items[0]["intervals"][1]["phase"] == "P2"
+
+    # Official human annotation import must still reject VLM exports.
+    assert upload(client, "/api/annotations/import-preview", json_bytes).status_code == 400

@@ -16,6 +16,7 @@ import { PromptPage } from './PromptLibrary'
 import { BatchDetail } from './VlmBatch'
 import { TasksPage } from './VlmTasks'
 import { VrsPage } from './VrsConvert'
+import { ComparePage } from './Compare'
 import styles from './App.module.css'
 
 export function App() {
@@ -67,7 +68,7 @@ export function App() {
     ['/vrs', 'VRS → MP4', IconTransform],
     ['/prompts', 'Prompt Library', IconFileText],
     ['/tasks', 'VLM Tasks', IconChecklist],
-    ['/evaluation', 'Evaluation', IconChartBar],
+    ['/compare', 'Compare', IconChartBar],
   ] as const
   return (
     <div className={styles.shell}>
@@ -139,18 +140,7 @@ export function App() {
           ) : location.pathname.startsWith('/tasks') ? (
             <TasksPage />
           ) : (
-            <>
-              <h1>
-                {
-                  navigation.find(([path]) =>
-                    location.pathname.startsWith(path),
-                  )?.[1]
-                }
-              </h1>
-              <div className="card empty">
-                This module is planned for the next development phase.
-              </div>
-            </>
+            <ComparePage library={library.data} />
           )}
         </div>
       </main>
