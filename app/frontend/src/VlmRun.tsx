@@ -19,6 +19,7 @@ import {
   type Library,
   type PromptSummary,
   type VlmConfig,
+  type VlmPromptPreview,
   type VlmRun,
   type VlmRunSummary,
   type VlmSettings,
@@ -86,8 +87,35 @@ export function VlmPanel({
   const [jobId, setJobId] = useState<string | null>(null)
   // ?run=<id> opens that run, e.g. when coming from VLM Tasks.
   const [showSetup, setShowSetup] = useState<boolean | null>(null)
+  const [showPrompt, setShowPrompt] = useState(false)
+  const [previewStage, setPreviewStage] = useState('coarse')
   const [stopping, setStopping] = useState(false)
   const [error, setError] = useState('')
+  const promptPreview = useQuery({
+    queryKey: [
+      'vlm-prompt-preview',
+      asset.id,
+      settings.mode,
+      settings.prompt_id,
+      settings.garment,
+      settings.step_ms,
+      settings.context_ms,
+    ],
+    enabled: showPrompt,
+    queryFn: () =>
+      api<VlmPromptPreview>(
+        '/assets/' + asset.id + '/vlm/preview-prompt',
+        'POST',
+        {
+          mode: settings.mode,
+          prompt_id: settings.prompt_id || null,
+          garment: settings.garment || '',
+          step_ms: settings.step_ms,
+          context_ms: settings.context_ms,
+        },
+      ),
+    placeholderData: (previous) => previous,
+  })
   const runs = useQuery({
     queryKey: ['vlm-runs', asset.id],
     queryFn: () => api<VlmRunSummary[]>('/assets/' + asset.id + '/vlm'),
@@ -354,6 +382,22 @@ export function VlmPanel({
               >
                 {running ? 'Running…' : 'Run VLM'}
               </button>
+              <button
+                type="button"
+                onClick={() => setShowPrompt((open) => !open)}
+              >
+                {showPrompt ? (
+                  <>
+                    <IconChevronUp size={14} />
+                    Hide prompt
+                  </>
+                ) : (
+                  <>
+                    <IconChevronDown size={14} />
+                    Preview prompt
+                  </>
+                )}
+              </button>
               {running && (
                 <button type="button" disabled={stopping} onClick={stop}>
                   {stopping ? 'Stopping…' : 'Stop'}
@@ -371,6 +415,73 @@ export function VlmPanel({
                     : ''}
               </span>
             </div>
+            {showPrompt && (
+              <div className={styles.promptPreviewBox}>
+                {promptPreview.isError ? (
+                  <p className="error cardBody" role="alert">
+                    {promptPreview.error.message}
+                  </p>
+                ) : !promptPreview.data ? (
+                  <p className="small muted cardBody">Rendering prompt…</p>
+                ) : (
+                  (() => {
+                    const data = promptPreview.data
+                    const active =
+                      data.stages.find((s) => s.key === previewStage) ||
+                      data.stages[0]
+                    return (
+                      <>
+                        <div className={styles.promptPreviewHead}>
+                          <div className={styles.promptPreviewTags}>
+                            <span className="badge mono">
+                              mode: {data.mode}
+                            </span>
+                            <span className="badge">
+                              prompt: {data.prompt_id} · {data.prompt_name}
+                            </span>
+                            {data.garment ? (
+                              <span className="badge">
+                                garment: {data.garment}
+                              </span>
+                            ) : (
+                              <span className={styles.promptPreviewWarn}>
+                                garment not selected (shown as &lt;garment&gt;)
+                              </span>
+                            )}
+                          </div>
+                          {data.stages.length > 1 && (
+                            <div className="actions">
+                              {data.stages.map((stage) => (
+                                <button
+                                  key={stage.key}
+                                  type="button"
+                                  className={
+                                    active.key === stage.key
+                                      ? 'primary'
+                                      : undefined
+                                  }
+                                  onClick={() => setPreviewStage(stage.key)}
+                                >
+                                  {stage.key === 'coarse'
+                                    ? 'Stage 1 (Coarse)'
+                                    : 'Stage 2 (Boundary)'}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                        <p className={styles.promptPreviewMeta}>
+                          {active.title} — {active.meta}
+                        </p>
+                        <pre className={styles.promptPreviewText}>
+                          {active.text}
+                        </pre>
+                      </>
+                    )
+                  })()
+                )}
+              </div>
+            )}
             {running && (
               <progress
                 className={styles.generationProgress}

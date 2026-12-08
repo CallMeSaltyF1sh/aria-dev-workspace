@@ -111,3 +111,35 @@ def test_run_uses_the_chosen_version(client, video, monkeypatch):
     response = client.post(url, json={"garment": "shirt", "prompt_id": "v9"})
     assert response.status_code == 404
     assert prompts.latest() == "v3"
+
+
+def test_prompt_preview_and_vlm_run_preview_support_two_stage_and_slide(client, video):
+    asset = client.post("/api/scan").json()["assets"][0]
+    detail = client.get("/api/prompts/v2").json()
+    assert "segments" in detail["example_coarse"]
+    assert "transition_s" in detail["example_boundary"]
+    assert "TARGET" in detail["example"]
+
+    two_stage = client.post(
+        f"/api/assets/{asset['id']}/vlm/preview-prompt",
+        json={"mode": "two_stage", "garment": "shirt"},
+    )
+    assert two_stage.status_code == 200, two_stage.text
+    body = two_stage.json()
+    assert body["mode"] == "two_stage"
+    assert body["garment"] == "shirt"
+    assert [s["key"] for s in body["stages"]] == ["coarse", "boundary"]
+    assert "shirt" in body["stages"][0]["text"]
+    assert '"segments"' in body["stages"][0]["text"]
+    assert "shirt" in body["stages"][1]["text"]
+    assert '"transition_s"' in body["stages"][1]["text"]
+
+    slide = client.post(
+        f"/api/assets/{asset['id']}/vlm/preview-prompt",
+        json={"mode": "slide", "garment": "jacket", "step_ms": 500, "context_ms": 1000},
+    )
+    assert slide.status_code == 200, slide.text
+    sbody = slide.json()
+    assert [s["key"] for s in sbody["stages"]] == ["slide"]
+    assert "jacket" in sbody["stages"][0]["text"]
+    assert "5 frames" in sbody["stages"][0]["text"]

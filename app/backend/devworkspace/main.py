@@ -592,6 +592,94 @@ def prompt_create(body: PromptInput):
     return prompts.create(body.model_dump())
 
 
+class VlmPromptPreviewInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    mode: Literal["slide", "two_stage"] = "two_stage"
+    prompt_id: str | None = None
+    garment: str = ""
+    step_ms: Literal[500, 1000, 2000] = 1000
+    context_ms: Literal[0, 1000, 2000, 4000] = 2000
+
+
+@app.post("/api/assets/{asset_id}/vlm/preview-prompt")
+def preview_vlm_prompt(asset_id: str, body: VlmPromptPreviewInput):
+    asset = asset_row(asset_id)
+    duration_ms = float((asset.get("info") or {}).get("duration_ms") or 60000)
+    prompt = prompts.get(body.prompt_id or prompts.latest())
+    garment = body.garment or "<garment>"
+    if body.mode == "two_stage":
+        step_ms = vlm.coarse_step_ms(duration_ms)
+        coarse_count = max(1, len(range(0, max(1, int(duration_ms)), step_ms)))
+        duration_s = duration_ms / 1000
+        approx_s = round(duration_s / 2, 1)
+        w0_s = max(0.0, round(approx_s - 1.2, 1))
+        w1_s = min(round(duration_s, 1), round(approx_s + 1.2, 1))
+        boundary_n = max(1, round((w1_s - w0_s) / 0.1) + 1)
+        stages = [
+            {
+                "key": "coarse",
+                "title": "Stage 1 · Global overview",
+                "meta": (
+                    f"{duration_s:.1f} s · {coarse_count} frames · every {step_ms / 1000:g} s"
+                ),
+                "text": prompts.render_coarse(
+                    prompt,
+                    garment=garment,
+                    duration_s=duration_s,
+                    n=coarse_count,
+                    step=step_ms / 1000,
+                ),
+            },
+            {
+                "key": "boundary",
+                "title": "Stage 2 · Boundary refinement (example)",
+                "meta": (
+                    f"0.1 s step · ±1.2 s around each transition "
+                    f"(example P3 → P4 near t={approx_s:.1f} s)"
+                ),
+                "text": prompts.render_boundary(
+                    prompt,
+                    garment=garment,
+                    from_label="P3",
+                    to_label="P4",
+                    approx_s=approx_s,
+                    w0_s=w0_s,
+                    w1_s=w1_s,
+                    n=boundary_n,
+                ),
+            },
+        ]
+    else:
+        n_frames = 1 + 2 * (body.context_ms // body.step_ms)
+        step_s = body.step_ms / 1000
+        target_s = round(min(12.3, duration_ms / 2000), 2)
+        stages = [
+            {
+                "key": "slide",
+                "title": "Sliding window",
+                "meta": (
+                    f"{n_frames} frames · every {step_s:g} s · "
+                    f"example target t={target_s:.2f} s"
+                ),
+                "text": prompts.render(
+                    prompt,
+                    garment=garment,
+                    n=n_frames,
+                    step=step_s,
+                    target=target_s,
+                ),
+            }
+        ]
+    return {
+        "mode": body.mode,
+        "prompt_id": prompt["id"],
+        "prompt_name": prompt["name"],
+        "prompt_hash": prompt["hash"],
+        "garment": body.garment,
+        "stages": stages,
+    }
+
+
 @app.post("/api/assets/{asset_id}/vlm", response_model=JobOutput)
 def start_vlm(asset_id: str, body: VlmInput):
     vlm.require_route(body.model)

@@ -23,6 +23,16 @@ by its timestamp. The frame marked [TARGET] is at t={target:.2f} s; the other fr
 context only."""
 TASK = "Classify the action at the TARGET frame into exactly one phase:"
 EXAMPLE = {"garment": "jacket", "n": 9, "step": 0.5, "target": 12.3}
+EXAMPLE_COARSE = {"garment": "jacket", "duration_s": 60.0, "n": 60, "step": 1.0}
+EXAMPLE_BOUNDARY = {
+    "garment": "jacket",
+    "from_label": "P3",
+    "to_label": "P4",
+    "approx_s": 24.0,
+    "w0_s": 22.8,
+    "w1_s": 25.2,
+    "n": 25,
+}
 
 
 def _labels_for(value):
@@ -140,6 +150,8 @@ def full(value):
         "hash": content_hash(value),
         "template": template(value),
         "example": render(value, **EXAMPLE),
+        "example_coarse": render_coarse(value, **EXAMPLE_COARSE),
+        "example_boundary": render_boundary(value, **EXAMPLE_BOUNDARY),
         "file": f"prompts/{value['id']}.json",
     }
 
@@ -173,7 +185,12 @@ def latest():
 
 def preview(value):
     check(value)
-    return {"hash": content_hash(value), "example": render(value, **EXAMPLE)}
+    return {
+        "hash": content_hash(value),
+        "example": render(value, **EXAMPLE),
+        "example_coarse": render_coarse(value, **EXAMPLE_COARSE),
+        "example_boundary": render_boundary(value, **EXAMPLE_BOUNDARY),
+    }
 
 
 def create(value):

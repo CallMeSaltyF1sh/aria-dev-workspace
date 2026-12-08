@@ -128,6 +128,75 @@ export function PromptPage() {
   )
 }
 
+const PREVIEW_MODES = [
+  [
+    'example_coarse',
+    'Two-stage · Stage 1',
+    'Example: jacket, 60.0 s, 60 frames (every 1 s). Segments the full recording.',
+  ],
+  [
+    'example_boundary',
+    'Two-stage · Stage 2',
+    'Example: jacket, P3 → P4 near 24.0 s, 25 frames (0.1 s step across ±1.2 s).',
+  ],
+  [
+    'example',
+    'Sliding window',
+    'Example: jacket, 9 frames, 0.5 s apart, target 12.30 s.',
+  ],
+] as const
+
+type PreviewKey = (typeof PREVIEW_MODES)[number][0]
+
+function FullPromptCard({
+  title,
+  data,
+  badge,
+  error,
+}: {
+  title: string
+  data?: Pick<PromptPreview, 'example' | 'example_coarse' | 'example_boundary'>
+  badge?: string
+  error?: string
+}) {
+  const [mode, setMode] = useState<PreviewKey>('example_coarse')
+  const current = PREVIEW_MODES.find(([key]) => key === mode)!
+  return (
+    <section className="card">
+      <div className="cardHead">
+        <div className="actions">
+          <h2>{title}</h2>
+          {badge && <span className="badge mono">{badge}</span>}
+        </div>
+        <div className="actions">
+          {PREVIEW_MODES.map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              className={mode === key ? 'primary' : undefined}
+              onClick={() => setMode(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {error ? (
+        <p className="error cardBody" role="alert">
+          {error}
+        </p>
+      ) : (
+        <>
+          <p className="small muted" style={{ margin: '10px 16px 0' }}>
+            {current[2]} Frame descriptions and the JSON answer format are fixed.
+          </p>
+          <pre className={styles.prompt}>{data?.[mode] || 'Rendering…'}</pre>
+        </>
+      )}
+    </section>
+  )
+}
+
 function Version({ value, onEdit }: { value: Prompt; onEdit: () => void }) {
   return (
     <>
@@ -160,16 +229,7 @@ function Version({ value, onEdit }: { value: Prompt; onEdit: () => void }) {
           <pre className={styles.prompt}>{value[key]}</pre>
         </section>
       ))}
-      <section className="card">
-        <div className="cardHead">
-          <h2>Full prompt</h2>
-          <span className="small muted">
-            Example: jacket, 9 frames, 0.5 s apart, target 12.30 s. Frame
-            descriptions and the JSON answer format are fixed.
-          </span>
-        </div>
-        <pre className={styles.prompt}>{value.example}</pre>
-      </section>
+      <FullPromptCard title="Full prompt" data={value} />
     </>
   )
 }
@@ -286,23 +346,12 @@ function Editor({
           </div>
         </div>
       </section>
-      <section className="card">
-        <div className="cardHead">
-          <h2>Preview</h2>
-          {preview.data && !preview.isError && (
-            <span className="badge mono">{preview.data.hash}</span>
-          )}
-        </div>
-        {preview.isError ? (
-          <p className="error cardBody" role="alert">
-            {preview.error.message}
-          </p>
-        ) : (
-          <pre className={styles.prompt}>
-            {preview.data?.example || 'Rendering…'}
-          </pre>
-        )}
-      </section>
+      <FullPromptCard
+        title="Preview"
+        data={preview.data}
+        badge={preview.data && !preview.isError ? preview.data.hash : undefined}
+        error={preview.isError ? preview.error.message : undefined}
+      />
     </>
   )
 }

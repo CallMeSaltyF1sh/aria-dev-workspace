@@ -217,6 +217,8 @@ class PromptSummary(BaseModel):
 class PromptPreview(BaseModel):
     hash: str
     example: str
+    example_coarse: str
+    example_boundary: str
 
 
 class PromptOutput(PromptSummary, PromptPreview):

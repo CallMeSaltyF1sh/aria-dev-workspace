@@ -19,9 +19,28 @@ export type ImportResult = components['schemas']['AnnotationImportResult']
 export type VlmModelOption = components['schemas']['VlmModelOption']
 export type VlmBatch = components['schemas']['VlmBatchOutput']
 export type VlmConfig = components['schemas']['VlmConfigOutput']
-export type Prompt = components['schemas']['PromptOutput']
+export type PromptPreview = components['schemas']['PromptPreview'] & {
+  example_coarse: string
+  example_boundary: string
+}
+export type Prompt = components['schemas']['PromptOutput'] & {
+  example_coarse: string
+  example_boundary: string
+}
 export type PromptSummary = components['schemas']['PromptSummary']
-export type PromptPreview = components['schemas']['PromptPreview']
+export interface VlmPromptPreview {
+  mode: 'slide' | 'two_stage'
+  prompt_id: string
+  prompt_name: string
+  prompt_hash: string
+  garment: string
+  stages: {
+    key: string
+    title: string
+    meta: string
+    text: string
+  }[]
+}
 export type PromptInput = components['schemas']['PromptInput']
 export type VlmSettings = components['schemas']['VlmInput']
 export type VlmRunSummary = components['schemas']['VlmRunSummary']
