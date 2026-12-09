@@ -193,6 +193,40 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/annotations/records': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Annotation Records */
+    get: operations['annotation_records_api_annotations_records_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/annotations/parse': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Annotation Parse */
+    post: operations['annotation_parse_api_annotations_parse_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/directories': {
     parameters: {
       query?: never
@@ -589,6 +623,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/assets/{asset_id}/vlm/preview-prompt': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Preview Vlm Prompt */
+    post: operations['preview_vlm_prompt_api_assets__asset_id__vlm_preview_prompt_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/assets/{asset_id}/vlm': {
     parameters: {
       query?: never
@@ -915,6 +966,11 @@ export interface components {
     }
     /** Body_annotation_import_preview_api_annotations_import_preview_post */
     Body_annotation_import_preview_api_annotations_import_preview_post: {
+      /** File */
+      file: string
+    }
+    /** Body_annotation_parse_api_annotations_parse_post */
+    Body_annotation_parse_api_annotations_parse_post: {
       /** File */
       file: string
     }
@@ -1250,6 +1306,10 @@ export interface components {
       hash: string
       /** Example */
       example: string
+      /** Example Coarse */
+      example_coarse: string
+      /** Example Boundary */
+      example_boundary: string
       /** Id */
       id: string
       /** Name */
@@ -1277,6 +1337,10 @@ export interface components {
       hash: string
       /** Example */
       example: string
+      /** Example Coarse */
+      example_coarse: string
+      /** Example Boundary */
+      example_boundary: string
     }
     /** PromptSummary */
     PromptSummary: {
@@ -1319,13 +1383,14 @@ export interface components {
        * @default
        * @enum {string}
        */
-      garment: '' | 'shirt' | 'jacket'
+      garment: '' | 'G1' | 'G2' | 'G3' | 'G4' | 'G5' | 'shirt' | 'jacket'
       /**
        * Condition
        * @default
        * @enum {string}
        */
-      condition: '' | 'sighted' | 'touch-only'
+      condition:
+        '' | 'with vision' | 'without vision' | 'sighted' | 'touch-only'
       /**
        * Split
        * @default
@@ -1483,6 +1548,34 @@ export interface components {
       start_ms: number
       /** End Ms */
       end_ms: number
+    }
+    /** VlmPromptPreviewInput */
+    VlmPromptPreviewInput: {
+      /**
+       * Mode
+       * @default two_stage
+       * @enum {string}
+       */
+      mode: 'slide' | 'two_stage'
+      /** Prompt Id */
+      prompt_id?: string | null
+      /**
+       * Garment
+       * @default
+       */
+      garment: string
+      /**
+       * Step Ms
+       * @default 1000
+       * @enum {integer}
+       */
+      step_ms: 500 | 1000 | 2000
+      /**
+       * Context Ms
+       * @default 2000
+       * @enum {integer}
+       */
+      context_ms: 0 | 1000 | 2000 | 4000
     }
     /** VlmRunListItem */
     VlmRunListItem: {
@@ -2095,6 +2188,59 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['AnnotationImportResult']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  annotation_records_api_annotations_records_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+    }
+  }
+  annotation_parse_api_annotations_parse_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'multipart/form-data': components['schemas']['Body_annotation_parse_api_annotations_parse_post']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
         }
       }
       /** @description Validation Error */
@@ -2959,6 +3105,41 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['PromptPreview']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  preview_vlm_prompt_api_assets__asset_id__vlm_preview_prompt_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        asset_id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['VlmPromptPreviewInput']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
         }
       }
       /** @description Validation Error */

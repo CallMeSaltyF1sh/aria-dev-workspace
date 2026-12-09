@@ -369,14 +369,14 @@ def delete(body: DeleteInput):
 
 @app.get("/api/assets/{asset_id}", response_model=AssetOutput)
 def asset_detail(asset_id: str):
-    return asset_row(asset_id)
+    return services.ensure_study_metadata(asset_id)
 
 
 class StudyInput(BaseModel):
     participant: str = ""
     trial: str = ""
-    garment: Literal["", "shirt", "jacket"] = ""
-    condition: Literal["", "sighted", "touch-only"] = ""
+    garment: Literal["", "G1", "G2", "G3", "G4", "G5", "shirt", "jacket"] = ""
+    condition: Literal["", "with vision", "without vision", "sighted", "touch-only"] = ""
     split: Literal["", "development", "test", "training"] = ""
     overlay: Literal["", "clean", "annotated"] = ""
 

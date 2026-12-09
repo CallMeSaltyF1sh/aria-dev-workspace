@@ -476,14 +476,22 @@ export function DetailPage({
 }
 
 function Metadata({ asset, onSaved }: { asset: Asset; onSaved: () => void }) {
-  const [study, setStudy] = useState<Record<string, string>>(asset.study)
+  const [study, setStudy] = useState<Record<string, string>>(() => ({
+    ...asset.study,
+    condition:
+      asset.study.condition === 'sighted'
+        ? 'with vision'
+        : asset.study.condition === 'touch-only'
+          ? 'without vision'
+          : asset.study.condition || '',
+  }))
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
   const fields: [keyof Study, string, string[]?][] = [
     ['participant', 'Anonymous participant ID'],
     ['trial', 'Trial ID'],
-    ['garment', 'Garment', ['shirt', 'jacket']],
-    ['condition', 'Condition', ['sighted', 'touch-only']],
+    ['garment', 'Garment', ['G1', 'G2', 'G3', 'G4', 'G5']],
+    ['condition', 'Condition', ['with vision', 'without vision']],
     ['split', 'Dataset split', ['development', 'test', 'training']],
     ['overlay', 'RGB overlay', ['clean', 'annotated']],
   ]
@@ -537,7 +545,16 @@ function Metadata({ asset, onSaved }: { asset: Asset; onSaved: () => void }) {
                       setStatus('Unsaved')
                     }}
                   >
-                    <SelectOption value="">Unknown</SelectOption>
+                    <SelectOption value="">
+                      {key === 'condition' ? 'unknown' : 'Unknown'}
+                    </SelectOption>
+                    {key === 'garment' &&
+                      study[key] &&
+                      !options.includes(study[key]) && (
+                        <SelectOption value={study[key]} disabled>
+                          {study[key]} (legacy)
+                        </SelectOption>
+                      )}
                     {options.map((o) => (
                       <SelectOption key={o}>{o}</SelectOption>
                     ))}

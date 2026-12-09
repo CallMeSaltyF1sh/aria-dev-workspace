@@ -807,7 +807,7 @@ def run(asset, settings, progress=lambda *_: None, cancel_event=None):
     require_route(settings["model"])
     garment = settings["garment"] or asset["study"].get("garment")
     if garment not in {"shirt", "jacket"}:
-        raise ValueError("Choose the garment, or set it in Metadata.")
+        raise ValueError("Choose the garment type for VLM inference (shirt or jacket).")
     prompt = prompts.get(settings["prompt_id"])
     group = frame_sets.generate(asset, {"width": FRAME_CACHE_WIDTH}, progress)
     _check_cancel(cancel_event)

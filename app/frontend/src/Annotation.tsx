@@ -252,7 +252,7 @@ export function Annotation({
       .findIndex((item) => item.end_ms === at)
     if (existing >= 0) {
       setSelected(existing)
-      setActiveSegment(existing + 1)
+      setActiveSegment(existing)
       return
     }
     const index = intervals.findIndex(
@@ -267,7 +267,7 @@ export function Annotation({
       return
     dispatch({ type: 'split', at })
     setSelected(index)
-    setActiveSegment(index + 1)
+    setActiveSegment(index)
   }
 
   useEffect(() => {

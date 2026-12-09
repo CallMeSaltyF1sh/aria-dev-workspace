@@ -107,3 +107,8 @@ export const time = (ms: number, precision = 1) =>
       2,
       '0',
     )}:${((ms % 60000) / 1000).toFixed(precision).padStart(precision ? 3 + precision : 2, '0')}`
+
+/** Garment IDs (G1-G5) do not imply the visual garment type required by the VLM prompt. */
+export function inferenceGarment(value: unknown): VlmSettings['garment'] {
+  return value === 'shirt' || value === 'jacket' ? value : ''
+}

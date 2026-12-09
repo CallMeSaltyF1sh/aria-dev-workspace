@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { IconArrowLeft, IconPlus } from '@tabler/icons-react'
 import {
   api,
+  inferenceGarment,
   type Library,
   type VlmBatch,
   type VlmConfig,
@@ -359,7 +360,7 @@ function NewBatch({ onClose }: { onClose: () => void }) {
                     const next = { ...current }
                     visibleEligible.forEach((asset) => {
                       if (checked)
-                        next[asset.id] ??= String(asset.study.garment || '')
+                        next[asset.id] ??= inferenceGarment(asset.study.garment)
                       else delete next[asset.id]
                     })
                     return next
@@ -380,7 +381,7 @@ function NewBatch({ onClose }: { onClose: () => void }) {
                     setSelected((current) => {
                       const next = { ...current }
                       if (e.target.checked)
-                        next[asset.id] = String(asset.study.garment || '')
+                        next[asset.id] = inferenceGarment(asset.study.garment)
                       else delete next[asset.id]
                       return next
                     })
