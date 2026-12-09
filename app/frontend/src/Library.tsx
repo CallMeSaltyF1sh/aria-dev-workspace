@@ -35,6 +35,8 @@ import {
 } from './VrsConvert'
 import styles from './Library.module.css'
 
+const LAST_FOLDER_KEY = 'devworkspace.last-folder-path'
+
 export function LibraryPage({
   library,
   scan,
@@ -133,7 +135,7 @@ export function LibraryPage({
       if (picked.path) {
         setFolderPath(picked.path)
         if (!folderName.trim()) {
-          const leaf = picked.path.split('/').filter(Boolean).at(-1) || ''
+          const leaf = picked.path.split(/[\\/]/).filter(Boolean).at(-1) || ''
           setFolderName(leaf)
         }
       }
@@ -145,7 +147,7 @@ export function LibraryPage({
   }
 
   const openAddDialog = () => {
-    setFolderPath('')
+    setFolderPath(localStorage.getItem(LAST_FOLDER_KEY) ?? '')
     setFolderName('')
     setError('')
     setDialog({ kind: 'add' })
@@ -606,6 +608,7 @@ export function LibraryPage({
                   name: folderName.trim() || undefined,
                 })
                 client.setQueryData(['library'], updated)
+                localStorage.setItem(LAST_FOLDER_KEY, folderPath)
                 await vrs.refetch()
                 setDialog(null)
               })
@@ -616,7 +619,7 @@ export function LibraryPage({
               <div className={styles.pathInputRow}>
                 <input
                   required
-                  placeholder="/path/to/mp4-or-vrs-folder"
+                  placeholder="D:\recordings or /path/to/recordings"
                   value={folderPath}
                   disabled={busy}
                   onChange={(e) => setFolderPath(e.target.value)}

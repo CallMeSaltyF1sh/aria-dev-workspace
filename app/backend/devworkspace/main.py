@@ -1,7 +1,5 @@
 import os
 import shutil
-import subprocess
-import sys
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -19,6 +17,7 @@ from sqlalchemy import select, update
 from . import (
     media,
     services,
+    folder_picker,
     frame_sets,
     annotation_exports,
     annotation_imports,
@@ -175,24 +174,7 @@ def folders_remove(folder_id: str):
 
 @app.post("/api/folders/pick", response_model=FolderPickOutput)
 def folders_pick():
-    if sys.platform != "darwin":
-        raise ValueError("Native folder picker is only available on macOS. Enter a path manually.")
-    result = subprocess.run(
-        [
-            "osascript",
-            "-e",
-            'POSIX path of (choose folder with prompt "Select a folder for Data Library")',
-        ],
-        capture_output=True,
-        text=True,
-        timeout=120,
-    )
-    if result.returncode != 0:
-        if "-128" in result.stderr:
-            return {"path": None}
-        raise ValueError(result.stderr.strip() or "Could not open folder picker.")
-    picked = result.stdout.strip().rstrip("/") or "/"
-    return {"path": picked}
+    return {"path": folder_picker.pick_folder()}
 
 
 @app.post("/api/scan", response_model=LibraryOutput)
