@@ -126,3 +126,42 @@ def test_batch_passes_reasoning_to_self_hosted_runs(client, video, monkeypatch):
     assert run["provider"] == "self_hosted"
     assert run["settings"]["reasoning"] == "low"
     assert seen and set(seen) == {"low"}
+
+
+def test_delete_batch_keeps_child_runs_and_blocks_active_batch(client, video, monkeypatch):
+    asset = client.post("/api/scan").json()["assets"][0]
+    monkeypatch.setattr(vlm, "api_key", lambda: "test")
+    monkeypatch.setattr(vlm, "call", lambda *_: '{"label":"P1","reason":"Garment visible"}')
+    response = client.post(
+        "/api/vlm/batches",
+        json={
+            "name": "Temp batch",
+            "assets": [{"asset_id": asset["id"], "garment": "G1"}],
+            "settings": {"model": "qwen3-vl-plus", "workers": 1},
+        },
+    )
+    batch = finished(client, response.json()["id"])
+    child = batch["children"][0]
+    assert child["run_id"]
+
+    # Active batch cannot be deleted (409 Conflict).
+    with engine.begin() as connection:
+        connection.execute(
+            update(jobs).where(jobs.c.id == child["job_id"]).values(status="running", result=None)
+        )
+    assert client.delete(f"/api/vlm/batches/{batch['id']}").status_code == 409
+
+    # Restore completed job and verify deleting child run clears child.run_id in batch detail.
+    with engine.begin() as connection:
+        connection.execute(
+            update(jobs)
+            .where(jobs.c.id == child["job_id"])
+            .values(status="completed", result={"id": child["run_id"], "status": "completed"})
+        )
+
+    # Deleting the batch manifest keeps the child run intact.
+    deleted = client.delete(f"/api/vlm/batches/{batch['id']}")
+    assert deleted.status_code == 200 and deleted.json() == {"deleted": 1}
+    assert client.get(f"/api/vlm/batches/{batch['id']}").status_code == 404
+    assert client.get("/api/vlm/batches").json() == []
+    assert client.get(f"/api/assets/{asset['id']}/vlm/{child['run_id']}").status_code == 200

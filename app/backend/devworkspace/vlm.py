@@ -24,7 +24,7 @@ from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from . import frame_sets, prompts
-from .storage import ROOT, WORK, atomic_json, read_json
+from .storage import LOCK, ROOT, WORK, atomic_json, read_json
 
 # .env.local wins over the shell, so the project key is used even if one is exported.
 load_dotenv(ROOT / ".env.local", override=True)
@@ -971,11 +971,50 @@ def all_runs(assets):
     return sorted(values, key=lambda value: value["created_at"], reverse=True)
 
 
-def get(asset_id, run_id):
+def run_path(asset_id, run_id):
     if not re.fullmatch(r"[0-9TZ]{16}-[a-f0-9]{6}", run_id):
         raise FileNotFoundError("VLM run not found.")
-    path = WORK / "vlm" / asset_id / f"{run_id}.json"
+    try:
+        if str(uuid.UUID(asset_id)) != asset_id:
+            raise ValueError
+    except ValueError:
+        raise FileNotFoundError("VLM run not found.") from None
+    return WORK / "vlm" / asset_id / f"{run_id}.json"
+
+
+def get(asset_id, run_id):
+    path = run_path(asset_id, run_id)
     if not path.exists():
         raise FileNotFoundError("VLM run not found.")
     value = read_json(path)
     return value | summary(value)
+
+
+def delete(asset_id, run_id):
+    with LOCK:
+        path = run_path(asset_id, run_id)
+        if not path.exists():
+            raise FileNotFoundError("VLM run not found.")
+        path.unlink()
+
+
+def delete_runs(refs):
+    """Delete one or more saved runs specified as '<asset_id>/<run_id>'."""
+    targets = []
+    seen = set()
+    for ref in refs:
+        parts = ref.split("/")
+        if len(parts) != 2:
+            raise ValueError(f"Invalid run reference: {ref}")
+        key = (parts[0], parts[1])
+        if key in seen:
+            continue
+        seen.add(key)
+        targets.append(run_path(*key))
+    with LOCK:
+        missing = [p for p in targets if not p.exists()]
+        if missing:
+            raise FileNotFoundError("VLM run not found.")
+        for path in targets:
+            path.unlink()
+    return len(targets)

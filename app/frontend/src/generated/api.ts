@@ -548,7 +548,8 @@ export interface paths {
     get: operations['batch_get_api_vlm_batches__batch_id__get']
     put?: never
     post?: never
-    delete?: never
+    /** Batch Delete */
+    delete: operations['batch_delete_api_vlm_batches__batch_id__delete']
     options?: never
     head?: never
     patch?: never
@@ -675,6 +676,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/vlm/runs/delete': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Vlm Delete Runs */
+    post: operations['vlm_delete_runs_api_vlm_runs_delete_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/vlm/export': {
     parameters: {
       query?: never
@@ -706,7 +724,8 @@ export interface paths {
     get: operations['vlm_run_api_assets__asset_id__vlm__run_id__get']
     put?: never
     post?: never
-    delete?: never
+    /** Vlm Delete Run */
+    delete: operations['vlm_delete_run_api_assets__asset_id__vlm__run_id__delete']
     options?: never
     head?: never
     patch?: never
@@ -1576,6 +1595,11 @@ export interface components {
        * @enum {integer}
        */
       context_ms: 0 | 1000 | 2000 | 4000
+    }
+    /** VlmRunDeleteInput */
+    VlmRunDeleteInput: {
+      /** Runs */
+      runs: string[]
     }
     /** VlmRunListItem */
     VlmRunListItem: {
@@ -2981,6 +3005,37 @@ export interface operations {
       }
     }
   }
+  batch_delete_api_vlm_batches__batch_id__delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        batch_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
   vlm_config_api_vlm_config_get: {
     parameters: {
       query?: never
@@ -3239,6 +3294,39 @@ export interface operations {
       }
     }
   }
+  vlm_delete_runs_api_vlm_runs_delete_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['VlmRunDeleteInput']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
   vlm_export_api_vlm_export_get: {
     parameters: {
       query: {
@@ -3290,6 +3378,38 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['VlmRunOutput']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  vlm_delete_run_api_assets__asset_id__vlm__run_id__delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        asset_id: string
+        run_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
         }
       }
       /** @description Validation Error */

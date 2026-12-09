@@ -2,7 +2,7 @@ import { Select, SelectOption } from './Select'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { IconArrowLeft, IconPlus } from '@tabler/icons-react'
+import { IconArrowLeft, IconPlus, IconTrash } from '@tabler/icons-react'
 import {
   api,
   GARMENTS,
@@ -44,6 +44,7 @@ export function BatchProgress({
 
 export function BatchList() {
   const [open, setOpen] = useState(false)
+  const [deleting, setDeleting] = useState<VlmBatch | null>(null)
   const batches = useQuery({
     queryKey: ['vlm-batches'],
     queryFn: () => api<VlmBatch[]>('/vlm/batches'),
@@ -79,6 +80,7 @@ export function BatchList() {
                   <th>Model / prompt</th>
                   <th>Status</th>
                   <th>Progress</th>
+                  <th />
                 </tr>
               </thead>
               <tbody>
@@ -106,6 +108,22 @@ export function BatchList() {
                         total={batch.total}
                       />
                     </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="iconButton"
+                        aria-label={`Delete ${batch.name}`}
+                        title={
+                          batchActive(batch)
+                            ? 'Wait for the batch task to finish before deleting.'
+                            : 'Delete batch task'
+                        }
+                        disabled={batchActive(batch)}
+                        onClick={() => setDeleting(batch)}
+                      >
+                        <IconTrash size={15} />
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -114,7 +132,71 @@ export function BatchList() {
         </section>
       )}
       {open && <NewBatch onClose={() => setOpen(false)} />}
+      {deleting && (
+        <DeleteBatchModal
+          batch={deleting}
+          onClose={() => setDeleting(null)}
+          onDeleted={() => setDeleting(null)}
+        />
+      )}
     </>
+  )
+}
+
+function DeleteBatchModal({
+  batch,
+  onClose,
+  onDeleted,
+}: {
+  batch: VlmBatch
+  onClose: () => void
+  onDeleted: () => void
+}) {
+  const client = useQueryClient()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const confirm = () => {
+    setBusy(true)
+    setError('')
+    api('/vlm/batches/' + batch.id, 'DELETE')
+      .then(() => {
+        void client.invalidateQueries({ queryKey: ['vlm-batches'] })
+        void client.invalidateQueries({ queryKey: ['vlm-all-runs'] })
+        onDeleted()
+      })
+      .catch((e: Error) => {
+        setError(e.message)
+        setBusy(false)
+      })
+  }
+  return (
+    <Modal title="Delete batch task?" onClose={onClose}>
+      <p>
+        Delete batch task <b>{batch.name}</b>?
+      </p>
+      <p className="small muted">
+        Only the batch task entry is removed. Individual VLM runs created by
+        this batch will be kept.
+      </p>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="actions">
+        <button type="button" onClick={onClose} disabled={busy}>
+          Cancel
+        </button>
+        <button
+          type="button"
+          className="danger"
+          onClick={confirm}
+          disabled={busy}
+        >
+          {busy ? 'Deleting…' : 'Delete batch'}
+        </button>
+      </div>
+    </Modal>
   )
 }
 
@@ -475,6 +557,8 @@ function NewBatch({ onClose }: { onClose: () => void }) {
 }
 
 export function BatchDetail({ id }: { id: string }) {
+  const navigate = useNavigate()
+  const [deleting, setDeleting] = useState(false)
   const batch = useQuery({
     queryKey: ['vlm-batch', id],
     queryFn: () => api<VlmBatch>('/vlm/batches/' + id),
@@ -495,7 +579,22 @@ export function BatchDetail({ id }: { id: string }) {
         <IconArrowLeft size={16} /> VLM Tasks
       </Link>
       <div>
-        <h1>{value.name}</h1>
+        <div className="cardHead" style={{ padding: 0, border: 0 }}>
+          <h1>{value.name}</h1>
+          <button
+            type="button"
+            className="danger"
+            disabled={batchActive(value)}
+            title={
+              batchActive(value)
+                ? 'Wait for the batch task to finish before deleting.'
+                : 'Delete batch task'
+            }
+            onClick={() => setDeleting(true)}
+          >
+            <IconTrash size={15} /> Delete task
+          </button>
+        </div>
         <p className="small muted">
           {new Date(value.created_at).toLocaleString()} ·{' '}
           {providerName(value.provider)} · {value.model} ·{' '}
@@ -619,6 +718,13 @@ export function BatchDetail({ id }: { id: string }) {
           </table>
         </div>
       </section>
+      {deleting && (
+        <DeleteBatchModal
+          batch={value}
+          onClose={() => setDeleting(false)}
+          onDeleted={() => navigate('/tasks')}
+        />
+      )}
     </div>
   )
 }

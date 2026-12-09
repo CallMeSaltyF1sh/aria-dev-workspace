@@ -1,8 +1,10 @@
 import { Select, SelectOption } from './Select'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
-import { api, type VlmRunListItem } from './api'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { IconTrash } from '@tabler/icons-react'
+import { api, type VlmBatch, type VlmRunListItem } from './api'
+import { Modal } from './components'
 import { BatchList } from './VlmBatch'
 import { providerName } from './ModelPicker'
 import { VlmExport } from './VlmExport'
@@ -25,16 +27,28 @@ const runLink = (run: VlmRunListItem) =>
 
 export function TasksPage() {
   const navigate = useNavigate()
+  const client = useQueryClient()
   const runs = useQuery({
     queryKey: ['vlm-all-runs'],
     queryFn: () => api<VlmRunListItem[]>('/vlm/runs'),
     staleTime: 0,
     refetchInterval: 3000,
   })
+  const batches = useQuery({
+    queryKey: ['vlm-batches'],
+    queryFn: () => api<VlmBatch[]>('/vlm/batches'),
+    refetchInterval: 3000,
+  })
   const [prompt, setPrompt] = useState('')
   const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [pendingDelete, setPendingDelete] = useState<VlmRunListItem[] | null>(
+    null,
+  )
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
   if (runs.isPending) return <p>Loading runs…</p>
   if (runs.isError) return <p className="error">{runs.error.message}</p>
+  const batchIds = new Set(batches.data?.map((b) => b.id))
   const prompts = [...new Set(runs.data.map((r) => r.prompt_id))].sort(
     (a, b) => Number(b.slice(1)) - Number(a.slice(1)),
   )
@@ -44,6 +58,26 @@ export function TasksPage() {
     const next = new Set(selected)
     refs.forEach((ref) => (on ? next.add(ref) : next.delete(ref)))
     setSelected(next)
+  }
+  const confirmDelete = () => {
+    if (!pendingDelete?.length) return
+    const refs = pendingDelete.map(runRef)
+    setDeleting(true)
+    setDeleteError('')
+    api('/vlm/runs/delete', 'POST', { runs: refs })
+      .then(() => {
+        setSelected((current) => {
+          const next = new Set(current)
+          refs.forEach((ref) => next.delete(ref))
+          return next
+        })
+        void client.invalidateQueries({ queryKey: ['vlm-all-runs'] })
+        void client.invalidateQueries({ queryKey: ['vlm-runs'] })
+        void client.invalidateQueries({ queryKey: ['vlm-batches'] })
+        setPendingDelete(null)
+      })
+      .catch((e: Error) => setDeleteError(e.message))
+      .finally(() => setDeleting(false))
   }
   return (
     <>
@@ -85,6 +119,18 @@ export function TasksPage() {
                 }
                 emphasized={chosen.length > 0}
               />
+              {chosen.length > 0 && (
+                <button
+                  type="button"
+                  className="danger"
+                  onClick={() => {
+                    setDeleteError('')
+                    setPendingDelete(chosen)
+                  }}
+                >
+                  <IconTrash size={15} /> Delete ({chosen.length})
+                </button>
+              )}
             </div>
           </div>
           <div className="tableScroll">
@@ -107,6 +153,7 @@ export function TasksPage() {
                   <th>Status</th>
                   <th>Model and setup</th>
                   <th>Answers</th>
+                  <th />
                 </tr>
               </thead>
               <tbody>
@@ -119,7 +166,7 @@ export function TasksPage() {
                     <td onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
-                        aria-label="Select run for export"
+                        aria-label="Select run"
                         checked={selected.has(runRef(run))}
                         onChange={(e) =>
                           toggle([runRef(run)], e.target.checked)
@@ -130,17 +177,18 @@ export function TasksPage() {
                       <Link to={runLink(run)}>
                         {new Date(run.created_at).toLocaleString()}
                       </Link>
-                      {typeof run.settings.batch_id === 'string' && (
-                        <div>
-                          <Link
-                            className="small muted"
-                            to={`/tasks/${run.settings.batch_id}`}
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            Batch task
-                          </Link>
-                        </div>
-                      )}
+                      {typeof run.settings.batch_id === 'string' &&
+                        batchIds.has(run.settings.batch_id) && (
+                          <div>
+                            <Link
+                              className="small muted"
+                              to={`/tasks/${run.settings.batch_id}`}
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              Batch task
+                            </Link>
+                          </div>
+                        )}
                     </td>
                     <td className="mono small">{run.video_id}</td>
                     <td className="mono">{run.prompt_id}</td>
@@ -153,12 +201,77 @@ export function TasksPage() {
                       {providerName(run.provider)} · {setup(run)}
                     </td>
                     <td className="small">{answers(run)}</td>
+                    <td onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        className="iconButton"
+                        aria-label="Delete run"
+                        title="Delete run"
+                        onClick={() => {
+                          setDeleteError('')
+                          setPendingDelete([run])
+                        }}
+                      >
+                        <IconTrash size={15} />
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         </section>
+      )}
+      {pendingDelete && (
+        <Modal
+          title={
+            pendingDelete.length === 1
+              ? 'Delete VLM run?'
+              : `Delete ${pendingDelete.length} VLM runs?`
+          }
+          onClose={() => {
+            if (!deleting) setPendingDelete(null)
+          }}
+        >
+          <p>
+            {pendingDelete.length === 1 ? (
+              <>
+                Delete the VLM run for{' '}
+                <span className="mono">{pendingDelete[0].video_id}</span>?
+              </>
+            ) : (
+              <>
+                Delete {pendingDelete.length} selected VLM runs from VLM Tasks?
+              </>
+            )}
+          </p>
+          <p className="small muted">
+            Saved VLM results will be permanently removed. Recordings and human
+            annotations are not affected.
+          </p>
+          {deleteError && (
+            <p className="error" role="alert">
+              {deleteError}
+            </p>
+          )}
+          <div className="actions">
+            <button
+              type="button"
+              onClick={() => setPendingDelete(null)}
+              disabled={deleting}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="danger"
+              onClick={confirmDelete}
+              disabled={deleting}
+            >
+              {deleting ? 'Deleting…' : 'Delete'}
+            </button>
+          </div>
+        </Modal>
       )}
     </>
   )

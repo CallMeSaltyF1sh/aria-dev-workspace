@@ -554,6 +554,12 @@ def batch_get(batch_id: str):
     return vlm_batches.get(batch_id)
 
 
+@app.delete("/api/vlm/batches/{batch_id}")
+def batch_delete(batch_id: str):
+    vlm_batches.delete(batch_id)
+    return {"deleted": 1}
+
+
 @app.get("/api/vlm/config", response_model=VlmConfigOutput)
 def vlm_config():
     return vlm.config()
@@ -693,6 +699,16 @@ def vlm_all_runs():
     return vlm.all_runs(services.list_assets())
 
 
+class VlmRunDeleteInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    runs: list[str] = Field(min_length=1, max_length=500)
+
+
+@app.post("/api/vlm/runs/delete")
+def vlm_delete_runs(body: VlmRunDeleteInput):
+    return {"deleted": vlm.delete_runs(body.runs)}
+
+
 @app.get("/api/vlm/export")
 def vlm_export(format: Literal["csv", "json"], run: list[str] | None = Query(None)):
     """`run`: repeated "<asset_id>/<run_id>"; omitted exports every saved run."""
@@ -721,6 +737,13 @@ def vlm_runs(asset_id: str):
 def vlm_run(asset_id: str, run_id: str):
     asset_row(asset_id)
     return vlm.get(asset_id, run_id)
+
+
+@app.delete("/api/assets/{asset_id}/vlm/{run_id}")
+def vlm_delete_run(asset_id: str, run_id: str):
+    asset_row(asset_id)
+    vlm.delete(asset_id, run_id)
+    return {"deleted": 1}
 
 
 @app.get("/api/jobs/{job_id}", response_model=JobOutput)

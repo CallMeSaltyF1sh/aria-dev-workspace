@@ -88,6 +88,9 @@ def get(batch_id):
     for child in value["children"]:
         job = records.get(child["job_id"])
         result = (job or {}).get("result") or {}
+        run_id = result.get("id")
+        if run_id and not (WORK / "vlm" / child["asset_id"] / f"{run_id}.json").exists():
+            run_id = None
         child.update(
             {
                 "status": result.get("status")
@@ -95,7 +98,7 @@ def get(batch_id):
                 or ("failed" if child["error"] else "interrupted"),
                 "error": (job or {}).get("error") or result.get("error") or child["error"],
                 "progress": (job or {}).get("progress"),
-                "run_id": result.get("id"),
+                "run_id": run_id,
                 "counts": result.get("counts"),
             }
         )
@@ -116,6 +119,17 @@ def get(batch_id):
     else:
         status = "partially_completed"
     return {**value, "status": status, "completed": completed, "total": len(states)}
+
+
+def delete(batch_id):
+    current = get(batch_id)
+    if current["status"] not in TERMINAL:
+        raise RuntimeError("Wait for the batch task to finish before deleting it.")
+    with LOCK:
+        filename = path(batch_id)
+        if not filename.exists():
+            raise FileNotFoundError("Batch task not found.")
+        filename.unlink()
 
 
 def listing(asset_id=None):

@@ -647,3 +647,32 @@ def test_vlm_uses_inferred_garment_and_allows_manual_override(client, video, mon
     assert job2["status"] == "completed", job2
     assert job2["result"]["settings"]["garment"] == "G5"
     assert "belted coat" in sent[0]
+
+
+def test_delete_single_and_bulk_vlm_runs(client, video, monkeypatch):
+    asset = client.post("/api/scan").json()["assets"][0]
+    monkeypatch.setattr(vlm, "api_key", lambda: "test")
+    monkeypatch.setattr(vlm, "call", lambda *_: json.dumps({"label": "P0", "reason": "idle"}))
+    url = f"/api/assets/{asset['id']}/vlm"
+    run_ids = []
+    for _ in range(3):
+        job = wait(client, client.post(url, json={"garment": "G1", "step_ms": 1000, "workers": 1}).json())
+        assert job["status"] == "completed", job
+        run_ids.append(job["result"]["id"])
+    assert len(client.get("/api/vlm/runs").json()) == 3
+
+    # Single delete
+    res = client.delete(f"{url}/{run_ids[0]}")
+    assert res.status_code == 200 and res.json() == {"deleted": 1}
+    assert client.get(f"{url}/{run_ids[0]}").status_code == 404
+    assert client.delete(f"{url}/{run_ids[0]}").status_code == 404
+    assert client.delete(f"{url}/..%2F..%2Fx").status_code == 404
+
+    # Bulk delete
+    assert client.post("/api/vlm/runs/delete", json={"runs": ["badref"]}).status_code == 400
+    bulk = client.post(
+        "/api/vlm/runs/delete",
+        json={"runs": [f"{asset['id']}/{run_ids[1]}", f"{asset['id']}/{run_ids[2]}"]},
+    )
+    assert bulk.status_code == 200 and bulk.json() == {"deleted": 2}
+    assert client.get("/api/vlm/runs").json() == []
