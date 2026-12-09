@@ -11,7 +11,7 @@ from pathlib import Path
 
 from sqlalchemy import delete, insert, select, update
 
-from . import media, frame_sets, vlm
+from . import media, frame_sets, vlm, study_metadata
 from .storage import (
     DATA,
     LOCK,
@@ -145,9 +145,12 @@ def scan():
                         )
                     if row and row["fingerprint"] == fingerprint and not row["missing"]:
                         seen.add(row["id"])
-                        if row["path"] != stored:
+                        inferred = study_metadata.fill_missing(stored, row["study"])
+                        if row["path"] != stored or inferred != row["study"]:
                             connection.execute(
-                                update(assets).where(assets.c.id == row["id"]).values(path=stored)
+                                update(assets)
+                                .where(assets.c.id == row["id"])
+                                .values(path=stored, study=inferred)
                             )
                         continue
                     try:
@@ -176,13 +179,14 @@ def scan():
                         device=device,
                         info=info,
                         missing=0,
+                        study=study_metadata.fill_missing(stored, row["study"] if row else {}),
                     )
                     if row:
                         connection.execute(
                             update(assets).where(assets.c.id == asset_id).values(**values)
                         )
                     else:
-                        connection.execute(insert(assets).values(id=asset_id, study={}, **values))
+                        connection.execute(insert(assets).values(id=asset_id, **values))
         for old in previous:
             if old["id"] not in seen:
                 if old["id"] in active_ids or has_saved_work(old["id"]):
@@ -532,3 +536,14 @@ def cancel_job(job_id):
             )
             row = connection.execute(select(jobs).where(jobs.c.id == job_id)).mappings().first()
         return dict(row)
+
+
+def ensure_study_metadata(asset_id):
+    with LOCK, engine.begin() as connection:
+        row = connection.execute(select(assets).where(assets.c.id == asset_id)).mappings().first()
+        if row is None:
+            raise FileNotFoundError("Recording not found.")
+        inferred = study_metadata.fill_missing(row["path"], row["study"])
+        if inferred != row["study"]:
+            connection.execute(update(assets).where(assets.c.id == asset_id).values(study=inferred))
+    return asset_row(asset_id)

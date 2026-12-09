@@ -12,6 +12,7 @@ import {
 } from '@tabler/icons-react'
 import {
   api,
+  inferenceGarment,
   time,
   type Asset,
   type Draft,
@@ -76,7 +77,7 @@ export function VlmPanel({
   const [settings, setSettings] = useState<VlmSettings>({
     mode: 'two_stage',
     model: '',
-    garment: (asset.study.garment as VlmSettings['garment']) || '',
+    garment: inferenceGarment(asset.study.garment),
     step_ms: 500,
     context_ms: 2000,
     width: 640,
@@ -304,7 +305,7 @@ export function VlmPanel({
                 </Select>
               </label>
               <label>
-                Garment
+                Garment type
                 <Select
                   value={settings.garment}
                   onValueChange={(value) =>
