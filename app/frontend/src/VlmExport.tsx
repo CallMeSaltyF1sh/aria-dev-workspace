@@ -10,10 +10,14 @@ import styles from './VlmExport.module.css'
  * `emphasized`: highlight trigger when exporting an explicit subset. */
 export function VlmExport({
   runs,
+  batchId,
+  disabled = false,
   scope,
   emphasized = false,
 }: {
   runs?: string[]
+  batchId?: string
+  disabled?: boolean
   scope?: string
   emphasized?: boolean
 }) {
@@ -26,8 +30,9 @@ export function VlmExport({
       await downloadFile(
         '/api/vlm/export?format=' +
           format +
+          (batchId ? '&batch_id=' + encodeURIComponent(batchId) : '') +
           (runs || []).map((r) => '&run=' + encodeURIComponent(r)).join(''),
-        'vlm.' + format,
+        'vlm.' + (batchId && format === 'json' ? 'zip' : format),
       )
     } catch (e) {
       setError((e as Error).message)
@@ -43,7 +48,7 @@ export function VlmExport({
             type="button"
             data-dropdown-trigger=""
             className={`${styles.trigger}${emphasized ? ' primary' : ''}`}
-            disabled={busy !== null}
+            disabled={disabled || busy !== null}
             aria-label={
               scope ? `Export VLM phases (${scope})` : 'Export VLM phases'
             }
@@ -81,11 +86,19 @@ export function VlmExport({
               <Menu.Item
                 key={format}
                 className={styles.menuItem}
-                disabled={busy !== null}
+                disabled={disabled || busy !== null}
                 onSelect={() => void download(format)}
               >
-                <span>Download as {format.toUpperCase()}</span>
-                <span className={styles.ext}>.{format}</span>
+                <span>
+                  {batchId
+                    ? format === 'csv'
+                      ? 'Merged CSV'
+                      : 'Separate JSON files (ZIP)'
+                    : `Download as ${format.toUpperCase()}`}
+                </span>
+                <span className={styles.ext}>
+                  .{batchId && format === 'json' ? 'zip' : format}
+                </span>
               </Menu.Item>
             ))}
           </Menu.Content>

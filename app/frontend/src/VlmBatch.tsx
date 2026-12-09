@@ -14,6 +14,7 @@ import {
   type VlmSettings,
 } from './api'
 import { Modal } from './components'
+import { VlmExport } from './VlmExport'
 import { ModelPicker, providerName } from './ModelPicker'
 import styles from './VlmBatch.module.css'
 
@@ -652,6 +653,15 @@ export function BatchDetail({ id }: { id: string }) {
       <section className="card">
         <div className="cardHead">
           <h2>Recordings</h2>
+          <VlmExport
+            batchId={id}
+            scope="batch results"
+            disabled={
+              !value.children.some(
+                (child) => child.run_id && (child.counts?.valid || 0) > 0,
+              )
+            }
+          />
         </div>
         <div className="tableScroll">
           <table>

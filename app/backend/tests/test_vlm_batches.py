@@ -1,3 +1,7 @@
+import csv
+import io
+import json
+import zipfile
 import shutil
 import time
 
@@ -49,6 +53,34 @@ def test_batch_creates_linked_runs_and_freezes_prompt(client, video, monkeypatch
         c["job_id"] for c in second["children"]
     )
     assert len(client.get("/api/vlm/batches").json()) == 2
+    expected = {child["run_id"] for child in batch["children"]}
+    csv_export = client.get("/api/vlm/export", params={"format": "csv", "batch_id": batch["id"]})
+    assert csv_export.status_code == 200
+    assert csv_export.headers["content-type"].startswith("text/csv")
+    rows = list(csv.DictReader(io.StringIO(csv_export.content.decode("utf-8-sig"))))
+    assert {row["run_id"] for row in rows} == expected
+    assert {row["asset_id"] for row in rows} == {asset["id"] for asset in assets}
+    response = client.get("/api/vlm/export", params={"format": "json", "batch_id": batch["id"]})
+    assert response.headers["content-type"] == "application/zip"
+    with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        assert len(archive.namelist()) == 2
+        records = []
+        for name in archive.namelist():
+            value = json.loads(archive.read(name))
+            assert name.endswith(".json")
+            assert value["counts"]["run_count"] == len(value["records"]) == 1
+            records.extend(value["records"])
+        assert {record["run_id"] for record in records} == expected
+    assert (
+        client.get("/api/vlm/export", params={"format": "csv", "batch_id": "missing"}).status_code
+        == 404
+    )
+    assert (
+        client.get(
+            "/api/vlm/export", params={"format": "csv", "batch_id": batch["id"], "run": "x/y"}
+        ).status_code
+        == 400
+    )
 
 
 def test_batch_validates_every_asset_before_submission(client, video, monkeypatch):

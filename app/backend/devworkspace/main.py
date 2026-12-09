@@ -692,9 +692,26 @@ def vlm_delete_runs(body: VlmRunDeleteInput):
 
 
 @app.get("/api/vlm/export")
-def vlm_export(format: Literal["csv", "json"], run: list[str] | None = Query(None)):
+def vlm_export(
+    format: Literal["csv", "json"],
+    run: list[str] | None = Query(None),
+    batch_id: str | None = None,
+):
     """`run`: repeated "<asset_id>/<run_id>"; omitted exports every saved run."""
-    content, name, media_type = vlm_exports.package(vlm_exports.build(run), format)
+    if batch_id:
+        if run:
+            raise ValueError("Choose a batch task or individual runs, not both.")
+        batch = vlm_batches.get(batch_id)
+        run = [
+            f"{child['asset_id']}/{child['run_id']}"
+            for child in batch["children"]
+            if child["run_id"]
+        ]
+        if not run:
+            raise ValueError("This batch task has no saved results to export.")
+    content, name, media_type = vlm_exports.package(
+        vlm_exports.build(run), format, batch=bool(batch_id)
+    )
     # Video names may be non-ASCII: send an ASCII fallback plus the exact UTF-8 name.
     fallback = name.encode("ascii", "replace").decode().replace("?", "_").replace('"', "_")
     return Response(

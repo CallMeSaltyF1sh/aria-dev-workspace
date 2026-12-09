@@ -3332,6 +3332,7 @@ export interface operations {
       query: {
         format: 'csv' | 'json'
         run?: string[] | null
+        batch_id?: string | null
       }
       header?: never
       path?: never
