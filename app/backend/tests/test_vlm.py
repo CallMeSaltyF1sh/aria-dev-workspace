@@ -245,6 +245,7 @@ def test_self_hosted_models_need_url_and_switch_thinking(client, video, monkeypa
             url=request.full_url,
             kwargs=payload["chat_template_kwargs"],
             reasoning=payload.get("reasoning"),
+            response_format=payload.get("response_format"),
             max_tokens=payload.get("max_tokens"),
             temperature=payload["temperature"],
         )
@@ -256,6 +257,7 @@ def test_self_hosted_models_need_url_and_switch_thinking(client, video, monkeypa
         "url": "http://127.0.0.1:18000/v1/chat/completions",
         "kwargs": {"enable_thinking": False},
         "reasoning": None,
+        "response_format": None,
         "max_tokens": None,
         "temperature": 0,
     }
@@ -566,6 +568,7 @@ def test_provider_request_routes(model, key, url, actual, monkeypatch):
         assert request.get_header("Authorization") == "Bearer " + key
         body = json.loads(request.data)
         assert body["model"] == actual
+        assert body["response_format"] == {"type": "json_object"}
         assert body["messages"][0]["content"] == content
         return io.BytesIO(json.dumps({"choices": [{"message": {"content": "ok"}}]}).encode())
 

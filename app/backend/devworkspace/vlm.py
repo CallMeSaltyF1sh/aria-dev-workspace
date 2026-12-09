@@ -258,6 +258,10 @@ def call(model, content, retries=3, reasoning="off"):
         # vLLM has no effort setting: the Qwen chat template switches thinking on or off and
         # the effort only sets the token budget.
         body["chat_template_kwargs"] = {"enable_thinking": max_tokens is not None}
+        # Some vLLM builds' JSON-constrained decoding derails Qwen3.5 on long multi-image
+        # prompts (repeated segments, boundaries copied unchanged). Answers are still parsed,
+        # validated and retried as JSON below.
+        del body["response_format"]
     else:
         max_tokens = None
     if max_tokens is not None:
