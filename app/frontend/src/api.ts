@@ -108,7 +108,26 @@ export const time = (ms: number, precision = 1) =>
       '0',
     )}:${((ms % 60000) / 1000).toFixed(precision).padStart(precision ? 3 + precision : 2, '0')}`
 
-/** Garment IDs (G1-G5) do not imply the visual garment type required by the VLM prompt. */
+export const GARMENTS = [
+  { id: 'G1', label: 'G1 · Shirt (7 buttons)', prompt: 'button-up shirt' },
+  { id: 'G2', label: 'G2 · Jacket (zipper)', prompt: 'zip-up jacket' },
+  { id: 'G3', label: 'G3 · T-shirt', prompt: 'short-sleeve T-shirt' },
+  {
+    id: 'G4',
+    label: 'G4 · Cardigan (tie-front)',
+    prompt: 'tie-front cardigan',
+  },
+  { id: 'G5', label: 'G5 · Coat (belted)', prompt: 'belted coat' },
+] as const
+
+export type GarmentId = (typeof GARMENTS)[number]['id']
+
+export function garmentBadge(value: string) {
+  const match = GARMENTS.find((g) => g.id === value)
+  return match ? `${match.id} (${match.prompt})` : value
+}
+
+/** Return a supported VLM garment ID (G1-G5) from study metadata, or empty if unset/legacy. */
 export function inferenceGarment(value: unknown): VlmSettings['garment'] {
-  return value === 'shirt' || value === 'jacket' ? value : ''
+  return GARMENTS.some((g) => g.id === value) ? (value as GarmentId) : ''
 }

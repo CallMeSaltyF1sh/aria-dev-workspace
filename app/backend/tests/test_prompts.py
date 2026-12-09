@@ -38,7 +38,7 @@ def test_v1_is_the_prompt_runs_used_before_versions(client):
     assert v1["template"] == LEGACY
     # Runs saved before versions recorded only this hash.
     assert v1["hash"] == "ad9618fe50c4"
-    assert "mannequin with a jacket" in v1["example"]
+    assert "mannequin with a zip-up jacket" in v1["example"]
     assert "[TARGET] is at t=12.30 s" in v1["example"]
     assert [p["id"] for p in client.get("/api/prompts").json()] == ["v2", "v1"]
     assert client.get("/api/prompts/v9").status_code == 404
@@ -99,7 +99,7 @@ def test_run_uses_the_chosen_version(client, video, monkeypatch):
     url = f"/api/assets/{asset['id']}/vlm"
     for body, expected in (({}, "v3"), ({"prompt_id": "v1"}, "v1")):
         sent.clear()
-        job = client.post(url, json={"garment": "shirt", "step_ms": 1000} | body).json()
+        job = client.post(url, json={"garment": "G1", "step_ms": 1000} | body).json()
         for _ in range(200):
             job = client.get("/api/jobs/" + job["id"]).json()
             if job["status"] not in {"queued", "running"}:
@@ -108,7 +108,8 @@ def test_run_uses_the_chosen_version(client, video, monkeypatch):
         assert job["status"] == "completed", job
         assert job["result"]["settings"]["prompt_id"] == expected
         assert ("Grab Garment" in sent[0]) == (expected == "v3")
-    response = client.post(url, json={"garment": "shirt", "prompt_id": "v9"})
+        assert "button-up shirt" in sent[0]
+    response = client.post(url, json={"garment": "G1", "prompt_id": "v9"})
     assert response.status_code == 404
     assert prompts.latest() == "v3"
 
@@ -122,24 +123,40 @@ def test_prompt_preview_and_vlm_run_preview_support_two_stage_and_slide(client, 
 
     two_stage = client.post(
         f"/api/assets/{asset['id']}/vlm/preview-prompt",
-        json={"mode": "two_stage", "garment": "shirt"},
+        json={"mode": "two_stage", "garment": "G1"},
     )
     assert two_stage.status_code == 200, two_stage.text
     body = two_stage.json()
     assert body["mode"] == "two_stage"
-    assert body["garment"] == "shirt"
+    assert body["garment"] == "G1"
     assert [s["key"] for s in body["stages"]] == ["coarse", "boundary"]
-    assert "shirt" in body["stages"][0]["text"]
+    assert "button-up shirt" in body["stages"][0]["text"]
     assert '"segments"' in body["stages"][0]["text"]
-    assert "shirt" in body["stages"][1]["text"]
+    assert "button-up shirt" in body["stages"][1]["text"]
     assert '"transition_s"' in body["stages"][1]["text"]
 
     slide = client.post(
         f"/api/assets/{asset['id']}/vlm/preview-prompt",
-        json={"mode": "slide", "garment": "jacket", "step_ms": 500, "context_ms": 1000},
+        json={"mode": "slide", "garment": "G5", "step_ms": 500, "context_ms": 1000},
     )
     assert slide.status_code == 200, slide.text
     sbody = slide.json()
     assert [s["key"] for s in sbody["stages"]] == ["slide"]
-    assert "jacket" in sbody["stages"][0]["text"]
+    assert "belted coat" in sbody["stages"][0]["text"]
     assert "5 frames" in sbody["stages"][0]["text"]
+
+
+def test_all_garment_ids_expand_to_descriptive_prompt_text():
+    v2 = prompts.get("v2")
+    expected = {
+        "G1": "button-up shirt",
+        "G2": "zip-up jacket",
+        "G3": "short-sleeve T-shirt",
+        "G4": "tie-front cardigan",
+        "G5": "belted coat",
+    }
+    for garment_id, phrase in expected.items():
+        rendered = prompts.render(v2, garment=garment_id, n=5, step=0.5, target=1.0)
+        assert f"with a {phrase}." in rendered
+        assert f"the {phrase}" in rendered
+        assert garment_id not in rendered

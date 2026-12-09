@@ -18,14 +18,28 @@ EDITABLE = ("context", "phases", "guidance")
 LABELS = ["P0", "P1", "P2", "P3", "P4", "P5", "P6", "unclear"]
 LEGACY_LABELS = ["P0", "P1", "P2", "P3", "P4", "unclear"]
 
+GARMENT_PROMPTS: dict[str, str] = {
+    "G1": "button-up shirt",
+    "G2": "zip-up jacket",
+    "G3": "short-sleeve T-shirt",
+    "G4": "tie-front cardigan",
+    "G5": "belted coat",
+}
+
+
+def garment_prompt(garment: str) -> str:
+    """Resolve a garment ID (G1-G5) to its natural-language prompt text."""
+    return GARMENT_PROMPTS.get(garment, garment)
+
+
 INPUT = """The clip is shown as {n} frames in time order, one every {step:g} s. Each frame is preceded
 by its timestamp. The frame marked [TARGET] is at t={target:.2f} s; the other frames are
 context only."""
 TASK = "Classify the action at the TARGET frame into exactly one phase:"
-EXAMPLE = {"garment": "jacket", "n": 9, "step": 0.5, "target": 12.3}
-EXAMPLE_COARSE = {"garment": "jacket", "duration_s": 60.0, "n": 60, "step": 1.0}
+EXAMPLE = {"garment": "G2", "n": 9, "step": 0.5, "target": 12.3}
+EXAMPLE_COARSE = {"garment": "G2", "duration_s": 60.0, "n": 60, "step": 1.0}
 EXAMPLE_BOUNDARY = {
-    "garment": "jacket",
+    "garment": "G2",
     "from_label": "P3",
     "to_label": "P4",
     "approx_s": 24.0,
@@ -66,13 +80,14 @@ def content_hash(value):
 
 def render(value, garment, n, step, target):
     return template(value).format(
-        garment=garment, n=n, step=step, target=target, phases=value["phases"]
+        garment=garment_prompt(garment), n=n, step=step, target=target, phases=value["phases"]
     )
 
 
 def render_coarse(value, garment, duration_s, n, step):
-    context = value["context"].format(garment=garment)
-    guidance = value["guidance"].format(garment=garment)
+    garment_text = garment_prompt(garment)
+    context = value["context"].format(garment=garment_text)
+    guidance = value["guidance"].format(garment=garment_text)
     label_union = _label_union(_labels_for(value))
     return f"""{context}
 The full recording ({duration_s:.1f} s total) is shown as {n} frames in chronological order, sampled every {step:g} s. Each frame is preceded by its timestamp.
@@ -94,8 +109,9 @@ Return only a JSON object in this format:
 
 
 def render_boundary(value, garment, from_label, to_label, approx_s, w0_s, w1_s, n):
-    context = value["context"].format(garment=garment)
-    guidance = value["guidance"].format(garment=garment)
+    garment_text = garment_prompt(garment)
+    context = value["context"].format(garment=garment_text)
+    guidance = value["guidance"].format(garment=garment_text)
     return f"""{context}
 
 Dressing phases:

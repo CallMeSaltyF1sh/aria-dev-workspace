@@ -515,7 +515,7 @@ class VlmInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     mode: Literal["slide", "two_stage"] = "slide"
     model: str = Field(default="qwen3-vl-plus", min_length=1, max_length=200)
-    garment: Literal["", "shirt", "jacket"] = ""
+    garment: Literal["", "G1", "G2", "G3", "G4", "G5"] = ""
     step_ms: Literal[500, 1000, 2000] = 500
     context_ms: Literal[0, 1000, 2000, 4000] = 2000
     width: int = Field(default=640, ge=128, le=1280)
@@ -527,7 +527,7 @@ class VlmInput(BaseModel):
 class BatchAssetInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     asset_id: str
-    garment: Literal["shirt", "jacket"]
+    garment: Literal["G1", "G2", "G3", "G4", "G5"]
 
 
 class BatchInput(BaseModel):

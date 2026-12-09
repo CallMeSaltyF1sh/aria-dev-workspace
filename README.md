@@ -149,7 +149,7 @@ Only MP4 recordings belong in `data/`; Data Library ignores other files. Annotat
 
 Adding/rescanning a folder and opening a recording's detail page fill empty study fields from exact names `Pxx_0N_YYYYMMDD_NNNNNN.mp4` or `Pxx_0N_NV_YYYYMMDD_NNNNNN.mp4`: two-digit participant ID, garment number 01–05 → G1–G5, and a six-digit trial ID (leading zeros preserved). The date must be valid; extra suffixes or five-digit trial IDs do not match. NV means `without vision`; otherwise the condition is `with vision`. Existing nonempty metadata is preserved. Changes are saved to the local database, without renaming or modifying recordings.
 
-Garment IDs G1–G5 do not imply a shirt/jacket mapping. VLM runs still require an explicit supported garment type. Legacy shirt/jacket and sighted/touch-only metadata remain readable; the editor displays legacy conditions using the new wording.
+VLM runs use garment IDs `G1`–`G5` (pre-filled from Metadata when available, with manual override in VLM Run and VLM Batch) and expand them to short garment descriptions in the rendered prompt (`G1` → `button-up shirt`, `G2` → `zip-up jacket`, `G3` → `short-sleeve T-shirt`, `G4` → `tie-front cardigan`, `G5` → `belted coat`). Legacy `shirt`/`jacket` and `sighted`/`touch-only` metadata remain readable; the editor displays legacy conditions using the new wording.
 
 ## 4. Where generated data is saved
 

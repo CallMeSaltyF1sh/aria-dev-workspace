@@ -16,6 +16,7 @@ import {
 } from '@tabler/icons-react'
 import {
   api,
+  GARMENTS,
   time,
   type Asset,
   type Draft,
@@ -487,10 +488,18 @@ function Metadata({ asset, onSaved }: { asset: Asset; onSaved: () => void }) {
   }))
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
-  const fields: [keyof Study, string, string[]?][] = [
+  const fields: [
+    keyof Study,
+    string,
+    (string | { value: string; label: string })[]?,
+  ][] = [
     ['participant', 'Anonymous participant ID'],
     ['trial', 'Trial ID'],
-    ['garment', 'Garment', ['G1', 'G2', 'G3', 'G4', 'G5']],
+    [
+      'garment',
+      'Garment',
+      GARMENTS.map((g) => ({ value: g.id, label: g.label })),
+    ],
     ['condition', 'Condition', ['with vision', 'without vision']],
     ['split', 'Dataset split', ['development', 'test', 'training']],
     ['overlay', 'RGB overlay', ['clean', 'annotated']],
@@ -550,14 +559,23 @@ function Metadata({ asset, onSaved }: { asset: Asset; onSaved: () => void }) {
                     </SelectOption>
                     {key === 'garment' &&
                       study[key] &&
-                      !options.includes(study[key]) && (
+                      !options.some(
+                        (o) =>
+                          (typeof o === 'string' ? o : o.value) === study[key],
+                      ) && (
                         <SelectOption value={study[key]} disabled>
                           {study[key]} (legacy)
                         </SelectOption>
                       )}
-                    {options.map((o) => (
-                      <SelectOption key={o}>{o}</SelectOption>
-                    ))}
+                    {options.map((o) =>
+                      typeof o === 'string' ? (
+                        <SelectOption key={o}>{o}</SelectOption>
+                      ) : (
+                        <SelectOption key={o.value} value={o.value}>
+                          {o.label}
+                        </SelectOption>
+                      ),
+                    )}
                   </Select>
                 ) : (
                   <input

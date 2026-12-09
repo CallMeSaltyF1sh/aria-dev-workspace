@@ -13,7 +13,7 @@ const SECTIONS = [
   [
     'context',
     'Context',
-    'Who is filmed and what they do. {garment} becomes shirt or jacket.',
+    'Who is filmed and what they do. {garment} becomes the garment description (e.g. zip-up jacket).',
   ],
   [
     'phases',
@@ -132,17 +132,17 @@ const PREVIEW_MODES = [
   [
     'example_coarse',
     'Two-stage · Stage 1',
-    'Example: jacket, 60.0 s, 60 frames (every 1 s). Segments the full recording.',
+    'Example: G2 (zip-up jacket), 60.0 s, 60 frames (every 1 s). Segments the full recording.',
   ],
   [
     'example_boundary',
     'Two-stage · Stage 2',
-    'Example: jacket, P3 → P4 near 24.0 s, 25 frames (0.1 s step across ±1.2 s).',
+    'Example: G2 (zip-up jacket), P3 → P4 near 24.0 s, 25 frames (0.1 s step across ±1.2 s).',
   ],
   [
     'example',
     'Sliding window',
-    'Example: jacket, 9 frames, 0.5 s apart, target 12.30 s.',
+    'Example: G2 (zip-up jacket), 9 frames, 0.5 s apart, target 12.30 s.',
   ],
 ] as const
 
@@ -188,7 +188,8 @@ function FullPromptCard({
       ) : (
         <>
           <p className="small muted" style={{ margin: '10px 16px 0' }}>
-            {current[2]} Frame descriptions and the JSON answer format are fixed.
+            {current[2]} Frame descriptions and the JSON answer format are
+            fixed.
           </p>
           <pre className={styles.prompt}>{data?.[mode] || 'Rendering…'}</pre>
         </>

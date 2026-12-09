@@ -12,6 +12,8 @@ import {
 } from '@tabler/icons-react'
 import {
   api,
+  GARMENTS,
+  garmentBadge,
   inferenceGarment,
   time,
   type Asset,
@@ -305,7 +307,7 @@ export function VlmPanel({
                 </Select>
               </label>
               <label>
-                Garment type
+                Garment
                 <Select
                   value={settings.garment}
                   onValueChange={(value) =>
@@ -313,8 +315,11 @@ export function VlmPanel({
                   }
                 >
                   <SelectOption value="">Choose</SelectOption>
-                  <SelectOption>shirt</SelectOption>
-                  <SelectOption>jacket</SelectOption>
+                  {GARMENTS.map((g) => (
+                    <SelectOption key={g.id} value={g.id}>
+                      {g.label}
+                    </SelectOption>
+                  ))}
                 </Select>
               </label>
               {hasReasoning && (
@@ -442,7 +447,7 @@ export function VlmPanel({
                             </span>
                             {data.garment ? (
                               <span className="badge">
-                                garment: {data.garment}
+                                garment: {garmentBadge(data.garment)}
                               </span>
                             ) : (
                               <span className={styles.promptPreviewWarn}>

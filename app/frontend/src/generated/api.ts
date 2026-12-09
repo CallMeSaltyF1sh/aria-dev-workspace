@@ -914,7 +914,7 @@ export interface components {
        * Garment
        * @enum {string}
        */
-      garment: 'shirt' | 'jacket'
+      garment: 'G1' | 'G2' | 'G3' | 'G4' | 'G5'
     }
     /** BatchChildOutput */
     BatchChildOutput: {
@@ -1483,7 +1483,7 @@ export interface components {
        * @default
        * @enum {string}
        */
-      garment: '' | 'shirt' | 'jacket'
+      garment: '' | 'G1' | 'G2' | 'G3' | 'G4' | 'G5'
       /**
        * Step Ms
        * @default 500

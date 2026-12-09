@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { IconArrowLeft, IconPlus } from '@tabler/icons-react'
 import {
   api,
+  GARMENTS,
   inferenceGarment,
   type Library,
   type VlmBatch,
@@ -413,8 +414,11 @@ function NewBatch({ onClose }: { onClose: () => void }) {
                   <SelectOption value="" disabled>
                     Garment
                   </SelectOption>
-                  <SelectOption value="shirt">Shirt</SelectOption>
-                  <SelectOption value="jacket">Jacket</SelectOption>
+                  {GARMENTS.map((g) => (
+                    <SelectOption key={g.id} value={g.id}>
+                      {g.label}
+                    </SelectOption>
+                  ))}
                 </Select>
               )}
             </div>

@@ -24,7 +24,7 @@ def test_batch_creates_linked_runs_and_freezes_prompt(client, video, monkeypatch
     body = {
         "name": "Pilot comparison",
         "assets": [
-            {"asset_id": asset["id"], "garment": "shirt" if index else "jacket"}
+            {"asset_id": asset["id"], "garment": "G1" if index else "G2"}
             for index, asset in enumerate(assets)
         ],
         "settings": {"model": "qwen3-vl-plus", "workers": 1},
@@ -54,10 +54,10 @@ def test_batch_creates_linked_runs_and_freezes_prompt(client, video, monkeypatch
 def test_batch_validates_every_asset_before_submission(client, video, monkeypatch):
     asset = client.post("/api/scan").json()["assets"][0]
     monkeypatch.setattr(vlm, "api_key", lambda: "test")
-    item = {"asset_id": asset["id"], "garment": "shirt"}
+    item = {"asset_id": asset["id"], "garment": "G1"}
     body = {"assets": [item, item], "settings": {}}
     assert client.post("/api/vlm/batches", json=body).status_code == 400
-    body["assets"][1] = {"asset_id": "missing", "garment": "jacket"}
+    body["assets"][1] = {"asset_id": "missing", "garment": "G2"}
     assert client.post("/api/vlm/batches", json=body).status_code == 404
     with engine.connect() as connection:
         assert not connection.execute(select(jobs)).all()
@@ -83,7 +83,7 @@ def test_batch_failure_does_not_hide_other_results(client, video, monkeypatch):
     response = client.post(
         "/api/vlm/batches",
         json={
-            "assets": [{"asset_id": asset["id"], "garment": "shirt"} for asset in assets],
+            "assets": [{"asset_id": asset["id"], "garment": "G1"} for asset in assets],
             "settings": {"workers": 1},
         },
     )
@@ -113,7 +113,7 @@ def test_batch_passes_reasoning_to_self_hosted_runs(client, video, monkeypatch):
 
     monkeypatch.setattr(vlm, "call", fake)
     body = {
-        "assets": [{"asset_id": asset["id"], "garment": "shirt"}],
+        "assets": [{"asset_id": asset["id"], "garment": "G1"}],
         "settings": {"model": "Qwen/Qwen3.5-9B", "workers": 1, "reasoning": "low"},
     }
     response = client.post("/api/vlm/batches", json=body)

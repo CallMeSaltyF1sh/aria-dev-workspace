@@ -33,7 +33,7 @@ def test_vlm_run_retries_invalid_output_and_saves(client, video, monkeypatch):
     asset = client.post("/api/scan").json()["assets"][0]
     url = f"/api/assets/{asset['id']}/vlm"
     monkeypatch.setattr(vlm, "api_key", lambda: "")
-    assert client.post(url, json={"garment": "shirt"}).status_code == 400
+    assert client.post(url, json={"garment": "G1"}).status_code == 400
 
     calls = []
 
@@ -46,7 +46,7 @@ def test_vlm_run_retries_invalid_output_and_saves(client, video, monkeypatch):
 
     monkeypatch.setattr(vlm, "api_key", lambda: "test")
     monkeypatch.setattr(vlm, "call", fake)
-    body = {"garment": "shirt", "step_ms": 500, "context_ms": 1000, "workers": 1}
+    body = {"garment": "G1", "step_ms": 500, "context_ms": 1000, "workers": 1}
     job = wait(client, client.post(url, json=body).json())
     assert job["status"] == "completed", job
     assert job["result"]["counts"] == {"valid": 3, "invalid_output": 0, "request_failed": 0}
@@ -75,7 +75,7 @@ def test_vlm_run_fails_when_every_request_fails(client, video, monkeypatch):
 
     monkeypatch.setattr(vlm, "api_key", lambda: "test")
     monkeypatch.setattr(vlm, "call", broken)
-    job = client.post(f"/api/assets/{asset['id']}/vlm", json={"garment": "jacket"}).json()
+    job = client.post(f"/api/assets/{asset['id']}/vlm", json={"garment": "G2"}).json()
     job = wait(client, job)
     assert job["status"] == "failed"
     assert "HTTP 401" in job["error"]
@@ -116,7 +116,7 @@ def test_invalid_reason_is_preserved_without_breaking_result_detail(client, vide
     raw = json.dumps({"label": "P0", "reason": ["wrong type"]})
     monkeypatch.setattr(vlm, "call", lambda *_: raw)
     url = f"/api/assets/{asset['id']}/vlm"
-    job = wait(client, client.post(url, json={"garment": "shirt", "workers": 1}).json())
+    job = wait(client, client.post(url, json={"garment": "G1", "workers": 1}).json())
     assert job["status"] == "failed"
     response = client.get(f"{url}/{job['result']['id']}")
     assert response.status_code == 200
@@ -144,7 +144,7 @@ def test_partial_failures_keep_good_windows_and_mark_partial_run(client, video, 
     job = wait(
         client,
         client.post(
-            f"/api/assets/{asset['id']}/vlm", json={"garment": "shirt", "workers": 1}
+            f"/api/assets/{asset['id']}/vlm", json={"garment": "G1", "workers": 1}
         ).json(),
     )
     assert job["status"] == "completed"
@@ -161,7 +161,7 @@ def test_models_come_from_env_and_gate_runs(client, video, monkeypatch):
         "Qwen2-VL-7B-Instruct",
     ]
     response = client.post(
-        f"/api/assets/{asset['id']}/vlm", json={"garment": "shirt", "model": "other"}
+        f"/api/assets/{asset['id']}/vlm", json={"garment": "G1", "model": "other"}
     )
     assert response.status_code == 400
     assert "VLM_MODELS" in response.json()["detail"]
@@ -178,7 +178,7 @@ def test_openrouter_models_use_their_own_key_and_url(client, video, monkeypatch)
     assert vlm.models() == ["qwen3-vl-plus", "qwen/qwen3.5-9b"]
     assert vlm.model_route("qwen3-vl-plus")["provider"] == "aihubmix"
     response = client.post(
-        f"/api/assets/{asset['id']}/vlm", json={"garment": "shirt", "model": "qwen/qwen3.5-9b"}
+        f"/api/assets/{asset['id']}/vlm", json={"garment": "G1", "model": "qwen/qwen3.5-9b"}
     )
     assert response.status_code == 400
     assert "OPENROUTER_API_KEY" in response.json()["detail"]
@@ -227,7 +227,7 @@ def test_self_hosted_models_need_url_and_switch_thinking(client, video, monkeypa
     monkeypatch.setenv("SELF_HOSTED_MODELS", "Qwen/Qwen3.5-9B")
     monkeypatch.delenv("SELF_HOSTED_API_URL", raising=False)
     response = client.post(
-        f"/api/assets/{asset['id']}/vlm", json={"garment": "shirt", "model": "Qwen/Qwen3.5-9B"}
+        f"/api/assets/{asset['id']}/vlm", json={"garment": "G1", "model": "Qwen/Qwen3.5-9B"}
     )
     assert response.status_code == 400
     assert "SELF_HOSTED_API_URL" in response.json()["detail"]
@@ -307,7 +307,7 @@ def test_all_runs_lists_runs_from_every_recording(client, video, monkeypatch):
     monkeypatch.setattr(
         vlm, "call", lambda model, content: json.dumps({"label": "P0", "reason": "r"})
     )
-    body = {"garment": "shirt", "step_ms": 1000, "context_ms": 0, "workers": 1}
+    body = {"garment": "G1", "step_ms": 1000, "context_ms": 0, "workers": 1}
     for asset in assets:
         job = wait(client, client.post(f"/api/assets/{asset['id']}/vlm", json=body).json())
         assert job["status"] == "completed", job
@@ -343,7 +343,7 @@ def test_two_stage_run_refines_boundaries_to_tenth_second(client, video, monkeyp
 
     monkeypatch.setattr(vlm, "api_key", lambda: "test")
     monkeypatch.setattr(vlm, "call", fake)
-    job = wait(client, client.post(url, json={"mode": "two_stage", "garment": "shirt"}).json())
+    job = wait(client, client.post(url, json={"mode": "two_stage", "garment": "G1"}).json())
     assert job["status"] == "completed", job
     assert job["result"]["mode"] == "two_stage"
     assert job["result"]["counts"] == {"valid": 3, "invalid_output": 0, "request_failed": 0}
@@ -379,7 +379,7 @@ def test_two_stage_falls_back_to_coarse_on_boundary_failure(client, video, monke
 
     monkeypatch.setattr(vlm, "api_key", lambda: "test")
     monkeypatch.setattr(vlm, "call", fake)
-    job = wait(client, client.post(url, json={"mode": "two_stage", "garment": "shirt"}).json())
+    job = wait(client, client.post(url, json={"mode": "two_stage", "garment": "G1"}).json())
     assert job["status"] == "completed", job
     assert job["result"]["status"] == "partially_completed"
     assert job["result"]["counts"] == {"valid": 1, "invalid_output": 0, "request_failed": 1}
@@ -425,7 +425,7 @@ def test_vlm_progress_records_live_events_usage_and_retries(client, video, monke
         return io.BytesIO(json.dumps(body).encode())
 
     monkeypatch.setattr(vlm.urllib.request, "urlopen", fake_urlopen)
-    job = wait(client, client.post(url, json={"mode": "two_stage", "garment": "shirt"}).json())
+    job = wait(client, client.post(url, json={"mode": "two_stage", "garment": "G1"}).json())
     assert job["status"] == "completed", job
     events = job["progress"]["events"]
     assert [e["kind"] for e in events] == ["start", "retry", "valid"]
@@ -452,7 +452,7 @@ def test_vlm_marks_length_truncated_output_in_live_events(client, video, monkeyp
         return io.BytesIO(json.dumps(body).encode())
 
     monkeypatch.setattr(vlm.urllib.request, "urlopen", fake_urlopen)
-    job = wait(client, client.post(url, json={"mode": "two_stage", "garment": "shirt"}).json())
+    job = wait(client, client.post(url, json={"mode": "two_stage", "garment": "G1"}).json())
     assert job["status"] == "failed"
     invalid = [e for e in job["progress"]["events"] if e["kind"] == "invalid_output"]
     assert invalid and invalid[0]["finish_reason"] == "length"
@@ -478,7 +478,7 @@ def test_vlm_job_can_be_cancelled_mid_run(client, video, monkeypatch):
 
     monkeypatch.setattr(vlm, "call", slow_call)
     job = client.post(
-        url, json={"mode": "slide", "garment": "shirt", "step_ms": 500, "workers": 1}
+        url, json={"mode": "slide", "garment": "G1", "step_ms": 500, "workers": 1}
     ).json()
     assert entered.wait(timeout=5)
     cancelled = client.post(f"/api/jobs/{job['id']}/cancel")
@@ -502,7 +502,7 @@ def test_vlm_export_phases_for_annotation_comparison(client, video, monkeypatch)
 
     monkeypatch.setattr(vlm, "api_key", lambda: "test")
     monkeypatch.setattr(vlm, "call", fake)
-    body = {"garment": "shirt", "step_ms": 500, "context_ms": 1000, "workers": 1}
+    body = {"garment": "G1", "step_ms": 500, "context_ms": 1000, "workers": 1}
     job = wait(client, client.post(f"/api/assets/{asset['id']}/vlm", json=body).json())
     run_id = job["result"]["id"]
     ref = f"{asset['id']}/{run_id}"
@@ -595,7 +595,7 @@ def test_gateway_run_saves_channel_and_actual_model(client, video, monkeypatch):
             url,
             json={
                 "model": "vercel:alibaba/qwen3.8-27b",
-                "garment": "shirt",
+                "garment": "G1",
                 "workers": 1,
             },
         ).json(),
@@ -606,3 +606,44 @@ def test_gateway_run_saves_channel_and_actual_model(client, video, monkeypatch):
     assert run["api_url"] == vlm.GATEWAY_URL
     assert run["settings"]["model"] == "alibaba/qwen3.8-27b"
     assert client.get(url).json()[0]["provider"] == "vercel"
+
+
+def test_vlm_uses_inferred_garment_and_allows_manual_override(client, video, monkeypatch):
+    import shutil
+
+    target = video.with_name("P08_04_NV_20261202_170339.mp4")
+    shutil.copy(video, target)
+    video.unlink()
+    asset = client.post("/api/scan").json()["assets"][0]
+    assert asset["study"] == {
+        "participant": "P08",
+        "trial": "170339",
+        "garment": "G4",
+        "condition": "without vision",
+    }
+
+    sent = []
+
+    def fake(model, content):
+        sent.append(content[0]["text"])
+        return json.dumps({"label": "P6", "reason": "Tying front strings"})
+
+    monkeypatch.setattr(vlm, "api_key", lambda: "test")
+    monkeypatch.setattr(vlm, "call", fake)
+    url = f"/api/assets/{asset['id']}/vlm"
+
+    # Without passing garment explicitly, VLM uses inferred G4 -> "tie-front cardigan".
+    job = wait(client, client.post(url, json={"step_ms": 1000, "workers": 1}).json())
+    assert job["status"] == "completed", job
+    assert job["result"]["settings"]["garment"] == "G4"
+    assert "tie-front cardigan" in sent[0]
+
+    # Explicit manual override in VLM Run takes precedence over inferred G4.
+    sent.clear()
+    job2 = wait(
+        client,
+        client.post(url, json={"garment": "G5", "step_ms": 1000, "workers": 1}).json(),
+    )
+    assert job2["status"] == "completed", job2
+    assert job2["result"]["settings"]["garment"] == "G5"
+    assert "belted coat" in sent[0]
