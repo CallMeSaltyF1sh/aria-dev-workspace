@@ -85,3 +85,24 @@
     grid-template-columns: 1fr;
   }
 }
+
+.configuration {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 18px 24px;
+  margin: 0;
+  padding: 18px;
+  font-size: 13px;
+}
+.configuration > div {
+  min-width: 0;
+}
+.configuration dt {
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 5px;
+}
+.configuration dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

@@ -14,6 +14,7 @@ import {
   type VlmSettings,
 } from './api'
 import { Modal } from './components'
+import { VlmExport } from './VlmExport'
 import { ModelPicker, providerName } from './ModelPicker'
 import styles from './VlmBatch.module.css'
 
@@ -595,22 +596,85 @@ export function BatchDetail({ id }: { id: string }) {
             <IconTrash size={15} /> Delete task
           </button>
         </div>
-        <p className="small muted">
-          {new Date(value.created_at).toLocaleString()} ·{' '}
-          {providerName(value.provider)} · {value.model} ·{' '}
-          {String(value.settings.prompt_id)} ·{' '}
-          {String(value.settings.mode).replaceAll('_', '-')}
-          {value.settings.reasoning && value.settings.reasoning !== 'off'
-            ? ` · reasoning ${String(value.settings.reasoning)}`
-            : ''}
-        </p>
       </div>
-      <p className="small muted">
-        Image width {String(value.settings.width)} px ·{' '}
-        {String(value.settings.workers)} concurrent requests per recording
-        {value.settings.mode === 'slide' &&
-          ` · step ${Number(value.settings.step_ms) / 1000}s · context ±${Number(value.settings.context_ms) / 1000}s`}
-      </p>
+      <section className="card" aria-label="Task configuration">
+        <dl className={styles.configuration}>
+          <div>
+            <dt>Created</dt>
+            <dd>
+              <time dateTime={value.created_at}>
+                {new Date(value.created_at).toLocaleString()}
+              </time>
+            </dd>
+          </div>
+          <div>
+            <dt>Provider</dt>
+            <dd>{providerName(value.provider)}</dd>
+          </div>
+          <div>
+            <dt>Model</dt>
+            <dd>{value.model}</dd>
+          </div>
+          <div>
+            <dt>Prompt version</dt>
+            <dd>
+              {value.settings.prompt_id
+                ? String(value.settings.prompt_id)
+                : '—'}
+            </dd>
+          </div>
+          <div>
+            <dt>Mode</dt>
+            <dd>
+              {value.settings.mode === 'two_stage'
+                ? 'Two-stage (0.1 s)'
+                : value.settings.mode === 'slide'
+                  ? 'Sliding window'
+                  : '—'}
+            </dd>
+          </div>
+          <div>
+            <dt>Image width</dt>
+            <dd>
+              {value.settings.width != null
+                ? `${value.settings.width} px`
+                : '—'}
+            </dd>
+          </div>
+          <div>
+            <dt>Request concurrency</dt>
+            <dd>
+              {value.settings.workers != null
+                ? `${value.settings.workers} per recording`
+                : '—'}
+            </dd>
+          </div>
+          <div>
+            <dt>Reasoning</dt>
+            <dd>{statusText(String(value.settings.reasoning || 'off'))}</dd>
+          </div>
+          {value.settings.mode === 'slide' && (
+            <>
+              <div>
+                <dt>Prediction step</dt>
+                <dd>
+                  {value.settings.step_ms != null
+                    ? `${Number(value.settings.step_ms) / 1000} s`
+                    : '—'}
+                </dd>
+              </div>
+              <div>
+                <dt>Frame context</dt>
+                <dd>
+                  {value.settings.context_ms != null
+                    ? `±${Number(value.settings.context_ms) / 1000} s`
+                    : '—'}
+                </dd>
+              </div>
+            </>
+          )}
+        </dl>
+      </section>
       <section className="card">
         <div className="cardHead">
           <h2>Progress</h2>
@@ -652,6 +716,15 @@ export function BatchDetail({ id }: { id: string }) {
       <section className="card">
         <div className="cardHead">
           <h2>Recordings</h2>
+          <VlmExport
+            batchId={id}
+            scope="batch results"
+            disabled={
+              !value.children.some(
+                (child) => child.run_id && (child.counts?.valid || 0) > 0,
+              )
+            }
+          />
         </div>
         <div className="tableScroll">
           <table>

@@ -104,12 +104,15 @@ def file_name(record, format):
     return f"{PurePosixPath(record['video_id']).stem}_{record['run_id']}.{format}"
 
 
-def package(value, format):
+def package(value, format, *, batch=False):
     """(content, filename, media type): one file for one run, else a zip with one file per run."""
     records = [record for record in value["records"] if record["phases"]]
     if not records:
         raise ValueError("The selected VLM runs have no phases to export.")
-    if len(records) == 1:
+    if batch and format == "csv":
+        name = f"vlm_{len(records)}-runs_{value['exported_at'][:10]}.csv"
+        return render(holding(value, records), format), name, MEDIA_TYPES[format]
+    if len(records) == 1 and not batch:
         content = render(holding(value, records), format)
         return content, file_name(records[0], format), MEDIA_TYPES[format]
     stream = io.BytesIO()
