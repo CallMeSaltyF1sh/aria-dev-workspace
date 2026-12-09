@@ -166,13 +166,13 @@ export function AnnotationTimeline({
                     (segment.phase
                       ? `${segment.phase}: ${phases[segment.phase].name}`
                       : 'Unlabeled') +
-                    ' (Click to select · Double-click to seek to start)'
+                    ' (Click to select and seek to start)'
                   }
                   onClick={() => {
                     onSelectSegment(index)
                     onSelectBoundary(null)
+                    onSeek?.(segment.start_ms)
                   }}
-                  onDoubleClick={() => onSeek?.(segment.start_ms)}
                   style={{ width: share + '%' }}
                 >
                   <span
