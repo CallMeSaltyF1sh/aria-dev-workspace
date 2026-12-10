@@ -6,7 +6,18 @@ import threading
 import uuid
 from pathlib import Path
 
-from sqlalchemy import JSON, Column, Integer, MetaData, String, Table, create_engine, event, select
+from sqlalchemy import (
+    JSON,
+    Column,
+    Float,
+    Integer,
+    MetaData,
+    String,
+    Table,
+    create_engine,
+    event,
+    select,
+)
 
 ROOT = Path(os.environ.get("WORKSPACE_ROOT", Path(__file__).resolve().parents[3])).resolve()
 DATA = ROOT / "data"
@@ -51,6 +62,9 @@ jobs = Table(
     Column("error", String),
     Column("created_at", String),
     Column("progress", JSON),
+    Column("started_at", String),
+    Column("finished_at", String),
+    Column("seconds", Float),
 )
 
 

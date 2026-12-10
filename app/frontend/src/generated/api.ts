@@ -937,6 +937,8 @@ export interface components {
     }
     /** BatchChildOutput */
     BatchChildOutput: {
+      /** Seconds */
+      seconds?: number | null
       /** Asset Id */
       asset_id: string
       /** Video Id */
@@ -1253,6 +1255,12 @@ export interface components {
       progress?: {
         [key: string]: unknown
       } | null
+      /** Started At */
+      started_at?: string | null
+      /** Finished At */
+      finished_at?: string | null
+      /** Seconds */
+      seconds?: number | null
     }
     /** LibraryOutput */
     LibraryOutput: {
@@ -1450,6 +1458,10 @@ export interface components {
     }
     /** VlmBatchOutput */
     VlmBatchOutput: {
+      /** Seconds */
+      seconds?: number | null
+      /** Finished At */
+      finished_at?: string | null
       /** Id */
       id: string
       /** Name */
@@ -1623,7 +1635,7 @@ export interface components {
         [key: string]: unknown
       }
       /** Seconds */
-      seconds: number
+      seconds?: number | null
       /** Counts */
       counts: {
         [key: string]: number
@@ -1664,7 +1676,7 @@ export interface components {
         [key: string]: unknown
       }
       /** Seconds */
-      seconds: number
+      seconds?: number | null
       /** Counts */
       counts: {
         [key: string]: number
@@ -1720,7 +1732,7 @@ export interface components {
         [key: string]: unknown
       }
       /** Seconds */
-      seconds: number
+      seconds?: number | null
       /** Counts */
       counts: {
         [key: string]: number

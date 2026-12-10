@@ -428,6 +428,7 @@ def submit_job(asset_id, kind, settings=None):
         CANCEL_EVENTS[job["id"]] = cancel_event
 
     def work():
+        started = None
         try:
             if cancel_event.is_set():
                 return
@@ -435,8 +436,11 @@ def submit_job(asset_id, kind, settings=None):
                 if cancel_event.is_set():
                     return
                 connection.execute(
-                    update(jobs).where(jobs.c.id == job["id"]).values(status="running")
+                    update(jobs)
+                    .where(jobs.c.id == job["id"])
+                    .values(status="running", started_at=now())
                 )
+            started = time.monotonic()
             if kind in {"frames", "vlm"}:
                 last_update = 0.0
                 last_stage = None
@@ -494,6 +498,8 @@ def submit_job(asset_id, kind, settings=None):
                         status="failed" if failed_run else "completed",
                         result=result,
                         error=result.get("error") if failed_run else None,
+                        finished_at=now(),
+                        seconds=round(time.monotonic() - started, 1),
                     )
                 )
         except vlm.CancelledError:
@@ -510,10 +516,27 @@ def submit_job(asset_id, kind, settings=None):
                 connection.execute(
                     update(jobs)
                     .where(jobs.c.id == job["id"])
-                    .values(status="failed", error=str(error))
+                    .values(
+                        status="failed",
+                        error=str(error),
+                        finished_at=now(),
+                        seconds=round(time.monotonic() - started, 1)
+                        if started is not None
+                        else None,
+                    )
                 )
         finally:
-            with LOCK:
+            with LOCK, engine.begin() as connection:
+                connection.execute(
+                    update(jobs)
+                    .where(jobs.c.id == job["id"], jobs.c.finished_at.is_(None))
+                    .values(
+                        finished_at=now(),
+                        seconds=round(time.monotonic() - started, 1)
+                        if started is not None
+                        else None,
+                    )
+                )
                 CANCEL_EVENTS.pop(job["id"], None)
 
     POOL.submit(work)
@@ -532,7 +555,22 @@ def cancel_job(job_id):
             connection.execute(
                 update(jobs)
                 .where(jobs.c.id == job_id)
-                .values(status="cancelled", error="Cancelled by user.")
+                .values(
+                    status="cancelled",
+                    error="Cancelled by user.",
+                    finished_at=now(),
+                    seconds=max(
+                        0,
+                        round(
+                            (
+                                datetime.now(UTC) - datetime.fromisoformat(row["started_at"])
+                            ).total_seconds(),
+                            1,
+                        ),
+                    )
+                    if row["started_at"]
+                    else None,
+                )
             )
             row = connection.execute(select(jobs).where(jobs.c.id == job_id)).mappings().first()
         return dict(row)

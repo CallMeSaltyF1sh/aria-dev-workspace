@@ -105,6 +105,9 @@ class JobOutput(BaseModel):
     result: dict[str, Any] | None = None
     error: str | None = None
     progress: dict[str, Any] | None = None
+    started_at: str | None = None
+    finished_at: str | None = None
+    seconds: float | None = None
 
 
 class FrameSetOutput(BaseModel):
@@ -235,7 +238,7 @@ class VlmRunSummary(BaseModel):
     created_at: str
     mode: str = "slide"
     settings: dict[str, Any]
-    seconds: float
+    seconds: float | None = None
     counts: dict[str, int]
     status: Literal["completed", "partially_completed", "failed"] = "completed"
     error: str | None = None
@@ -312,6 +315,7 @@ class AnnotationImportResult(BaseModel):
 
 
 class BatchChildOutput(BaseModel):
+    seconds: float | None = None
     asset_id: str
     video_id: str
     garment: str
@@ -324,6 +328,8 @@ class BatchChildOutput(BaseModel):
 
 
 class VlmBatchOutput(BaseModel):
+    seconds: float | None = None
+    finished_at: str | None = None
     id: str
     name: str
     created_at: str
