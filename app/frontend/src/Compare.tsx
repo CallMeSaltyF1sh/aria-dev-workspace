@@ -1,5 +1,11 @@
 import { useMemo, useRef, useState } from 'react'
-import { IconDatabase, IconUpload, IconX } from '@tabler/icons-react'
+import {
+  IconArrowLeft,
+  IconArrowRight,
+  IconDatabase,
+  IconUpload,
+  IconX,
+} from '@tabler/icons-react'
 import { api, time, type Library } from './api'
 import { Select, SelectOption } from './Select'
 import {
@@ -185,6 +191,24 @@ export function ComparePage({ library }: { library: Library }) {
     records,
     selectedRecordKey,
   })
+
+  const selectedIndex =
+    selected && summary
+      ? summary.matched.findIndex((item) => item.key === selected.key)
+      : -1
+  const selectRecording = (item: VideoComparison) => {
+    videoRef.current?.pause()
+    if (videoRef.current) videoRef.current.currentTime = 0
+    setSelectedKey(item.key)
+    setCurrentMs(0)
+  }
+  const moveRecording = (offset: number) => {
+    const index = selectedIndex + offset
+    const item = summary?.matched[index]
+    if (!item) return
+    selectRecording(item)
+    setPage(Math.floor(index / pageSize) + 1)
+  }
 
   const bothLoaded = slotA.records.length > 0 && slotB.records.length > 0
 
@@ -377,34 +401,31 @@ export function ComparePage({ library }: { library: Library }) {
   return (
     <>
       <div className={styles.header}>
-        <div>
-          <h1>Compare</h1>
-          <p className="small muted" style={{ margin: 0 }}>
-            Instant comparison for human annotations and VLM run exports,
-            matched by video content hash. Local annotations are never modified.
-          </p>
+        <h1>Compare</h1>
+        <div className={styles.historyActions}>
+          <CompareHistory
+            loading={slotA.busy || slotB.busy}
+            snapshot={{
+              slot_a: savedSlot(slotA),
+              slot_b: savedSlot(slotB),
+              selected_key: selectedKey,
+              page: currentPage,
+              page_size: pageSize,
+            }}
+            onRestore={(saved) => {
+              setSlotA({ ...saved.slot_a, busy: false, error: '' })
+              setSlotB({ ...saved.slot_b, busy: false, error: '' })
+              setSelectedKey(saved.selected_key)
+              setPage(saved.page)
+              setPageSize(saved.page_size)
+              setCurrentMs(0)
+            }}
+          />
         </div>
-      </div>
-
-      <div className={styles.historyActions}>
-        <CompareHistory
-          loading={slotA.busy || slotB.busy}
-          snapshot={{
-            slot_a: savedSlot(slotA),
-            slot_b: savedSlot(slotB),
-            selected_key: selectedKey,
-            page: currentPage,
-            page_size: pageSize,
-          }}
-          onRestore={(saved) => {
-            setSlotA({ ...saved.slot_a, busy: false, error: '' })
-            setSlotB({ ...saved.slot_b, busy: false, error: '' })
-            setSelectedKey(saved.selected_key)
-            setPage(saved.page)
-            setPageSize(saved.page_size)
-            setCurrentMs(0)
-          }}
-        />
+        <p className="small muted" style={{ margin: 0 }}>
+          Instant comparison for human annotations and VLM run exports, matched
+          by video content hash. Local annotations are never modified.
+        </p>
       </div>
       <div className={styles.slots}>
         {renderSlot('A', slotA)}
@@ -505,10 +526,7 @@ export function ComparePage({ library }: { library: Library }) {
                         <tr
                           key={item.key}
                           className={`${styles.videoRow} ${selected?.key === item.key ? styles.videoRowActive : ''}`}
-                          onClick={() => {
-                            setSelectedKey(item.key)
-                            setCurrentMs(0)
-                          }}
+                          onClick={() => selectRecording(item)}
                         >
                           <td>{item.label}</td>
                           <td>{fmtSec(item.duration_ms)}</td>
@@ -579,12 +597,33 @@ export function ComparePage({ library }: { library: Library }) {
 
               {selected && (
                 <section className={`card ${styles.section}`}>
-                  <div className={styles.sectionHead}>
-                    <h2>{selected.label}</h2>
-                    <span className="small muted">
-                      Agreement {fmtPct(selected.agreement)} · κ{' '}
-                      {fmtKappa(selected.kappa)}
-                    </span>
+                  <div
+                    className={`${styles.sectionHead} ${styles.recordingHeader}`}
+                  >
+                    <div className={styles.recordingHeading}>
+                      <h2>{selected.label}</h2>
+                      <span className="small muted">
+                        Agreement {fmtPct(selected.agreement)} · κ{' '}
+                        {fmtKappa(selected.kappa)}
+                      </span>
+                    </div>
+                    <div className="actions">
+                      <span className="small muted">
+                        {selectedIndex + 1} / {summary.matched.length}
+                      </span>
+                      <button
+                        disabled={selectedIndex <= 0}
+                        onClick={() => moveRecording(-1)}
+                      >
+                        <IconArrowLeft size={15} /> Previous recording
+                      </button>
+                      <button
+                        disabled={selectedIndex >= summary.matched.length - 1}
+                        onClick={() => moveRecording(1)}
+                      >
+                        Next recording <IconArrowRight size={15} />
+                      </button>
+                    </div>
                   </div>
                   <div className={styles.sectionBody}>
                     {selected.assetId ? (
