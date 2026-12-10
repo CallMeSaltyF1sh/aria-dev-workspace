@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import {
   IconArrowLeft,
   IconArrowRight,
@@ -15,7 +15,11 @@ import {
   type VideoComparison,
 } from './compareModel'
 import styles from './Compare.module.css'
-import { CompareHistory, type SavedSlot } from './CompareHistory'
+import {
+  CompareHistory,
+  type SavedComparison,
+  type SavedSlot,
+} from './CompareHistory'
 
 interface SlotState {
   name: string
@@ -85,6 +89,7 @@ export function ComparePage({ library }: { library: Library }) {
   const [dragging, setDragging] = useState<'A' | 'B' | null>(null)
   const [selectedKey, setSelectedKey] = useState<string>('')
   const [currentMs, setCurrentMs] = useState(0)
+  const [restoring, setRestoring] = useState(true)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState<5 | 10 | 15 | 20>(10)
   const videoRef = useRef<HTMLVideoElement | null>(null)
@@ -395,6 +400,26 @@ export function ComparePage({ library }: { library: Library }) {
     )
   }
 
+  const restoreComparison = useCallback((saved: SavedComparison) => {
+    videoRef.current?.pause()
+    setSlotA({ ...saved.slot_a, busy: false, error: '' })
+    setSlotB({ ...saved.slot_b, busy: false, error: '' })
+    setSelectedKey(saved.selected_key)
+    setPage(saved.page)
+    setPageSize(saved.page_size)
+    setCurrentMs(0)
+  }, [])
+  const newComparison = () => {
+    videoRef.current?.pause()
+    setDragging(null)
+    setSlotA(emptySlot('Annotator A'))
+    setSlotB(emptySlot('Annotator B'))
+    setSelectedKey('')
+    setCurrentMs(0)
+    setPage(1)
+    setPageSize(10)
+  }
+
   const livePhaseA = selected ? phaseAt(selected.a.intervals, currentMs) : null
   const livePhaseB = selected ? phaseAt(selected.b.intervals, currentMs) : null
 
@@ -412,14 +437,9 @@ export function ComparePage({ library }: { library: Library }) {
               page: currentPage,
               page_size: pageSize,
             }}
-            onRestore={(saved) => {
-              setSlotA({ ...saved.slot_a, busy: false, error: '' })
-              setSlotB({ ...saved.slot_b, busy: false, error: '' })
-              setSelectedKey(saved.selected_key)
-              setPage(saved.page)
-              setPageSize(saved.page_size)
-              setCurrentMs(0)
-            }}
+            onRestore={restoreComparison}
+            onNew={newComparison}
+            onLoadingChange={setRestoring}
           />
         </div>
         <p className="small muted" style={{ margin: 0 }}>
@@ -427,15 +447,21 @@ export function ComparePage({ library }: { library: Library }) {
           by video content hash. Local annotations are never modified.
         </p>
       </div>
-      <div className={styles.slots}>
-        {renderSlot('A', slotA)}
-        <div className={styles.vsDivider} aria-hidden="true">
-          <span className={styles.vsBadge}>vs</span>
+      {restoring ? (
+        <div className="card empty" role="status">
+          Loading comparison…
         </div>
-        {renderSlot('B', slotB)}
-      </div>
+      ) : (
+        <div className={styles.slots}>
+          {renderSlot('A', slotA)}
+          <div className={styles.vsDivider} aria-hidden="true">
+            <span className={styles.vsBadge}>vs</span>
+          </div>
+          {renderSlot('B', slotB)}
+        </div>
+      )}
 
-      {!summary && (
+      {!restoring && !summary && (
         <div className={`card ${styles.emptyGuide}`}>
           <p className={styles.emptyGuideTitle}>
             Load two annotation sets to compare
@@ -449,7 +475,7 @@ export function ComparePage({ library }: { library: Library }) {
         </div>
       )}
 
-      {summary && (
+      {!restoring && summary && (
         <>
           <div className={styles.metrics}>
             <div className={`card ${styles.metricCard}`}>
