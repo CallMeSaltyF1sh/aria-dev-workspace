@@ -1,11 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  IconHistory,
-  IconDeviceFloppy,
-  IconPlus,
-  IconTrash,
-} from '@tabler/icons-react'
+import { IconDeviceFloppy, IconPlus, IconTrash } from '@tabler/icons-react'
 import { api } from './api'
 import { Modal } from './components'
 import { Select, SelectOption } from './Select'
@@ -81,11 +76,10 @@ export function CompareHistory({
 }) {
   const client = useQueryClient()
   const [deleteCurrent, setDeleteCurrent] = useState(false)
-  const [dialog, setDialog] = useState<'save' | 'history' | null>(null)
+  const [dialog, setDialog] = useState<'save' | null>(null)
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
   const [activeId, setActiveId] = useState('')
   const [activeName, setActiveName] = useState('')
@@ -188,7 +182,6 @@ export function CompareHistory({
     await api('/comparisons/' + id, 'DELETE')
     const remaining = await api<Summary[]>('/comparisons')
     client.setQueryData(['comparisons'], remaining)
-    setConfirmDelete(null)
     if (activeId === id) {
       startNew()
       if (remaining[0]) await openComparison(remaining[0].id)
@@ -220,19 +213,6 @@ export function CompareHistory({
                 </SelectOption>
               ))}
             </Select>
-            <button
-              className="iconButton"
-              aria-label="Manage saved comparisons"
-              title="Manage saved comparisons"
-              disabled={loading || opening || busy}
-              onClick={() => {
-                setDialog('history')
-                setError('')
-                setConfirmDelete(null)
-              }}
-            >
-              <IconHistory size={16} />
-            </button>
           </>
         )}
         <button
@@ -337,183 +317,90 @@ export function CompareHistory({
       )}
       {dialog && (
         <Modal
-          title={dialog === 'save' ? 'Save comparison' : 'Saved comparisons'}
+          title="Save comparison"
           onClose={() => {
             if (!busy && !opening) setDialog(null)
           }}
         >
-          {dialog === 'save' ? (
-            <form
-              className="stack"
-              onSubmit={(e) => {
-                e.preventDefault()
-                void perform(async () => {
-                  const created = await api<Summary>(
-                    saveMode === 'current' && activeId
-                      ? '/comparisons/' + activeId
-                      : '/comparisons',
-                    saveMode === 'current' && activeId ? 'PUT' : 'POST',
-                    { ...snapshot, name: name.trim() },
-                  )
-                  await client.invalidateQueries({ queryKey: ['comparisons'] })
-                  initialized.current = true
-                  setActiveId(created.id)
-                  setActiveName(created.name)
-                  setBaseline(key)
-                  setNotice('Comparison saved')
-                  setDialog(null)
-                })
-              }}
-            >
-              {activeId && (
-                <label>
-                  Save option
-                  <Select
-                    aria-label="Save option"
-                    value={saveMode}
-                    disabled={busy || opening}
-                    onValueChange={(value) => {
-                      setSaveMode(value as 'current' | 'new')
-                      setName(
-                        value === 'current'
-                          ? activeName
-                          : `${activeName} (copy)`.slice(0, 120),
-                      )
-                    }}
-                  >
-                    <SelectOption value="current">
-                      Save current record
-                    </SelectOption>
-                    <SelectOption value="new">Save as new record</SelectOption>
-                  </Select>
-                </label>
-              )}
+          <form
+            className="stack"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void perform(async () => {
+                const created = await api<Summary>(
+                  saveMode === 'current' && activeId
+                    ? '/comparisons/' + activeId
+                    : '/comparisons',
+                  saveMode === 'current' && activeId ? 'PUT' : 'POST',
+                  { ...snapshot, name: name.trim() },
+                )
+                await client.invalidateQueries({ queryKey: ['comparisons'] })
+                initialized.current = true
+                setActiveId(created.id)
+                setActiveName(created.name)
+                setBaseline(key)
+                setNotice('Comparison saved')
+                setDialog(null)
+              })
+            }}
+          >
+            {activeId && (
               <label>
-                Comparison name
-                <input
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  maxLength={120}
-                  required
+                Save option
+                <Select
+                  aria-label="Save option"
+                  value={saveMode}
                   disabled={busy || opening}
-                  autoFocus
-                />
+                  onValueChange={(value) => {
+                    setSaveMode(value as 'current' | 'new')
+                    setName(
+                      value === 'current'
+                        ? activeName
+                        : `${activeName} (copy)`.slice(0, 120),
+                    )
+                  }}
+                >
+                  <SelectOption value="current">
+                    Save current record
+                  </SelectOption>
+                  <SelectOption value="new">Save as new record</SelectOption>
+                </Select>
               </label>
-              <p className="small muted">
-                {saveMode === 'current' && activeId
-                  ? 'Updates this saved comparison with the current annotation sets and selections.'
-                  : 'Creates a new comparison and keeps existing saved records unchanged.'}{' '}
-                Data stays in this local workspace. Video files are not copied.
-              </p>
-              <div className="actions">
-                <button
-                  type="button"
-                  disabled={busy || opening}
-                  onClick={() => setDialog(null)}
-                >
-                  Cancel
-                </button>
-                <button className="primary" disabled={busy || !name.trim()}>
-                  {busy
-                    ? 'Saving…'
-                    : saveMode === 'current' && activeId
-                      ? 'Save current'
-                      : 'Save as new'}
-                </button>
-              </div>
-            </form>
-          ) : (
-            <>
-              <p className="small muted">
-                Saved locally in this workspace. Opening replaces the current
-                comparison.
-              </p>
-              {history.isPending ? (
-                <p>Loading…</p>
-              ) : history.isError ? (
-                <p className="error" role="alert">
-                  {history.error.message}
-                </p>
-              ) : !history.data.length ? (
-                <p>No saved comparisons.</p>
-              ) : (
-                <div
-                  className="tableScroll"
-                  style={{ maxHeight: 400, overflowY: 'auto' }}
-                >
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Comparison</th>
-                        <th>Saved</th>
-                        <th>Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {history.data.map((item) => (
-                        <tr key={item.id}>
-                          <td>
-                            <b>{item.name}</b>
-                            <div className="small muted">
-                              {item.name_a} ({item.count_a}) · {item.name_b} (
-                              {item.count_b})
-                            </div>
-                          </td>
-                          <td className="small">
-                            {new Date(
-                              item.updated_at || item.created_at,
-                            ).toLocaleString()}
-                          </td>
-                          <td>
-                            <div className="actions">
-                              {confirmDelete === item.id ? (
-                                <>
-                                  <span className="small">Delete?</span>
-                                  <button
-                                    className="danger"
-                                    disabled={busy || opening}
-                                    onClick={() =>
-                                      void perform(async () => {
-                                        await removeComparison(item.id)
-                                      })
-                                    }
-                                  >
-                                    Confirm delete
-                                  </button>
-                                  <button
-                                    disabled={busy || opening}
-                                    onClick={() => setConfirmDelete(null)}
-                                  >
-                                    Cancel
-                                  </button>
-                                </>
-                              ) : (
-                                <>
-                                  <button
-                                    disabled={busy || opening}
-                                    onClick={() => void openComparison(item.id)}
-                                  >
-                                    Open
-                                  </button>
-                                  <button
-                                    className="danger"
-                                    disabled={busy || opening}
-                                    onClick={() => setConfirmDelete(item.id)}
-                                  >
-                                    Delete
-                                  </button>
-                                </>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </>
-          )}
+            )}
+            <label>
+              Comparison name
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                maxLength={120}
+                required
+                disabled={busy || opening}
+                autoFocus
+              />
+            </label>
+            <p className="small muted">
+              {saveMode === 'current' && activeId
+                ? 'Updates this saved comparison with the current annotation sets and selections.'
+                : 'Creates a new comparison and keeps existing saved records unchanged.'}{' '}
+              Data stays in this local workspace. Video files are not copied.
+            </p>
+            <div className="actions">
+              <button
+                type="button"
+                disabled={busy || opening}
+                onClick={() => setDialog(null)}
+              >
+                Cancel
+              </button>
+              <button className="primary" disabled={busy || !name.trim()}>
+                {busy
+                  ? 'Saving…'
+                  : saveMode === 'current' && activeId
+                    ? 'Save current'
+                    : 'Save as new'}
+              </button>
+            </div>
+          </form>
           {error && (
             <p className="error" role="alert">
               {error}
