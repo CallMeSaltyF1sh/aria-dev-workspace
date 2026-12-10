@@ -74,6 +74,7 @@ def summary(value):
         "name_b": value["slot_b"]["name"],
         "count_a": len(value["slot_a"]["records"]),
         "count_b": len(value["slot_b"]["records"]),
+        "updated_at": value.get("updated_at"),
     }
 
 
@@ -100,7 +101,7 @@ def listing():
     with LOCK:
         return sorted(
             [summary(read_json(file)) for file in FOLDER.glob("*.json")],
-            key=lambda item: item["created_at"],
+            key=lambda item: item.get("updated_at") or item["created_at"],
             reverse=True,
         )
 
@@ -109,3 +110,11 @@ def delete(snapshot_id):
     with LOCK:
         get(snapshot_id)
         path(snapshot_id).unlink()
+
+
+def update(snapshot_id, body):
+    with LOCK:
+        previous = get(snapshot_id)
+        value = previous | body.model_dump() | {"updated_at": datetime.now(UTC).isoformat()}
+        atomic_json(path(snapshot_id), value)
+        return summary(value)

@@ -59,3 +59,28 @@ def test_comparison_rejects_empty_or_invalid_snapshots(client):
     body["slot_b"]["records"][0]["intervals"][0]["end_ms"] = 0
     assert client.post("/api/comparisons", json=body).status_code == 422
     assert client.get("/api/comparisons/not-an-id").status_code == 404
+
+
+def test_update_keeps_identity_and_save_as_new_preserves_original(client):
+    body = payload()
+    created = client.post("/api/comparisons", json=body).json()
+    original_id = created["id"]
+    body["slot_a"]["name"] = "Updated A"
+    body["name"] = "Updated comparison"
+    response = client.put("/api/comparisons/" + original_id, json=body)
+    assert response.status_code == 200
+    updated = response.json()
+    assert updated["id"] == original_id
+    assert updated["created_at"] == created["created_at"]
+    assert updated["updated_at"]
+    assert len(client.get("/api/comparisons").json()) == 1
+    assert client.get("/api/comparisons/" + original_id).json()["slot_a"]["name"] == "Updated A"
+    body["slot_a"]["name"] = "Copy A"
+    copied = client.post("/api/comparisons", json=body).json()
+    assert copied["id"] != original_id
+    assert len(client.get("/api/comparisons").json()) == 2
+    assert client.get("/api/comparisons/" + original_id).json()["slot_a"]["name"] == "Updated A"
+    body["slot_a"]["records"] = []
+    assert client.put("/api/comparisons/" + original_id, json=body).status_code == 422
+    assert client.get("/api/comparisons/" + original_id).json()["slot_a"]["name"] == "Updated A"
+    assert client.put("/api/comparisons/not-an-id", json=payload()).status_code == 404

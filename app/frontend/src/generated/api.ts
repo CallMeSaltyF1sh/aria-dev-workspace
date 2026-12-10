@@ -220,7 +220,8 @@ export interface paths {
     }
     /** Comparison Get */
     get: operations['comparison_get_api_comparisons__snapshot_id__get']
-    put?: never
+    /** Comparison Update */
+    put: operations['comparison_update_api_comparisons__snapshot_id__put']
     post?: never
     /** Comparison Delete */
     delete: operations['comparison_delete_api_comparisons__snapshot_id__delete']
@@ -2403,6 +2404,41 @@ export interface operations {
       cookie?: never
     }
     requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  comparison_update_api_comparisons__snapshot_id__put: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        snapshot_id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ComparisonSnapshot']
+      }
+    }
     responses: {
       /** @description Successful Response */
       200: {

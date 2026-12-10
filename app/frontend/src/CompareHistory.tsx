@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { IconHistory, IconDeviceFloppy, IconPlus } from '@tabler/icons-react'
 import { api } from './api'
@@ -24,6 +24,7 @@ interface Summary {
   id: string
   name: string
   created_at: string
+  updated_at?: string | null
   name_a: string
   name_b: string
   count_a: number
@@ -32,6 +33,32 @@ interface Summary {
 export interface SavedComparison extends ComparisonInput {
   id: string
   created_at: string
+}
+
+// Navigation state does not change the comparison; normalize optional metadata
+// so a saved snapshot and the same imported data have the same baseline.
+function contentKey(snapshot: Pick<ComparisonInput, 'slot_a' | 'slot_b'>) {
+  const slot = (value: SavedSlot) => ({
+    name: value.name,
+    sourceLabel: value.sourceLabel,
+    selectedRecordKey: value.selectedRecordKey,
+    records: value.records.map((record) => ({
+      video_id: record.video_id,
+      source_hash: record.source_hash,
+      duration_ms: record.duration_ms,
+      labels_version: record.labels_version,
+      source_kind: record.source_kind ?? null,
+      run_id: record.run_id ?? null,
+      model: record.model ?? null,
+      prompt_id: record.prompt_id ?? null,
+      intervals: record.intervals.map(({ start_ms, end_ms, phase }) => ({
+        start_ms,
+        end_ms,
+        phase,
+      })),
+    })),
+  })
+  return JSON.stringify([slot(snapshot.slot_a), slot(snapshot.slot_b)])
 }
 
 export function CompareHistory({
@@ -55,6 +82,15 @@ export function CompareHistory({
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
   const [activeId, setActiveId] = useState('')
+  const [activeName, setActiveName] = useState('')
+  const [baseline, setBaseline] = useState<string | null>(null)
+  const [saveMode, setSaveMode] = useState<'current' | 'new'>('new')
+  const { slot_a, slot_b } = snapshot
+  const key = useMemo(() => contentKey({ slot_a, slot_b }), [slot_a, slot_b])
+  const dirty =
+    baseline === null
+      ? snapshot.slot_a.records.length > 0 || snapshot.slot_b.records.length > 0
+      : key !== baseline
   const [opening, setOpening] = useState(false)
   const initialized = useRef(false)
   const requestId = useRef(0)
@@ -74,6 +110,8 @@ export function CompareHistory({
         if (request !== requestId.current || !lifecycle.current.mounted) return
         onRestore(saved)
         setActiveId(saved.id)
+        setActiveName(saved.name)
+        setBaseline(contentKey(saved))
         setNotice('')
         setDialog(null)
       } catch (e) {
@@ -148,7 +186,8 @@ export function CompareHistory({
             </SelectOption>
             {history.data.map((item) => (
               <SelectOption key={item.id} value={item.id}>
-                {item.name} · {new Date(item.created_at).toLocaleString()}
+                {item.name} ·{' '}
+                {new Date(item.updated_at || item.created_at).toLocaleString()}
               </SelectOption>
             ))}
           </Select>
@@ -172,6 +211,8 @@ export function CompareHistory({
             initialized.current = true
             requestId.current++
             setActiveId('')
+            setActiveName('')
+            setBaseline(null)
             setNotice('')
             setError('')
             onNew()
@@ -186,25 +227,27 @@ export function CompareHistory({
             opening ||
             busy ||
             history.isPending ||
+            !dirty ||
             !snapshot.slot_a.records.length ||
             !snapshot.slot_b.records.length
           }
           onClick={() => {
             setName(
-              `${snapshot.slot_a.name} vs ${snapshot.slot_b.name}`.slice(
-                0,
-                120,
-              ),
+              (
+                activeName ||
+                `${snapshot.slot_a.name} vs ${snapshot.slot_b.name}`
+              ).slice(0, 120),
             )
+            setSaveMode(activeId ? 'current' : 'new')
             setError('')
             setDialog('save')
           }}
         >
           <IconDeviceFloppy size={16} /> Save comparison
         </button>
-        {notice && (
+        {(dirty || notice) && (
           <span className="small muted" role="status">
-            {notice}
+            {dirty ? 'Unsaved changes' : notice}
           </span>
         )}
       </div>
@@ -226,18 +269,46 @@ export function CompareHistory({
               onSubmit={(e) => {
                 e.preventDefault()
                 void perform(async () => {
-                  const created = await api<Summary>('/comparisons', 'POST', {
-                    ...snapshot,
-                    name: name.trim(),
-                  })
+                  const created = await api<Summary>(
+                    saveMode === 'current' && activeId
+                      ? '/comparisons/' + activeId
+                      : '/comparisons',
+                    saveMode === 'current' && activeId ? 'PUT' : 'POST',
+                    { ...snapshot, name: name.trim() },
+                  )
                   await client.invalidateQueries({ queryKey: ['comparisons'] })
                   initialized.current = true
                   setActiveId(created.id)
+                  setActiveName(created.name)
+                  setBaseline(key)
                   setNotice('Comparison saved')
                   setDialog(null)
                 })
               }}
             >
+              {activeId && (
+                <label>
+                  Save option
+                  <Select
+                    aria-label="Save option"
+                    value={saveMode}
+                    disabled={busy || opening}
+                    onValueChange={(value) => {
+                      setSaveMode(value as 'current' | 'new')
+                      setName(
+                        value === 'current'
+                          ? activeName
+                          : `${activeName} (copy)`.slice(0, 120),
+                      )
+                    }}
+                  >
+                    <SelectOption value="current">
+                      Save current record
+                    </SelectOption>
+                    <SelectOption value="new">Save as new record</SelectOption>
+                  </Select>
+                </label>
+              )}
               <label>
                 Comparison name
                 <input
@@ -250,10 +321,10 @@ export function CompareHistory({
                 />
               </label>
               <p className="small muted">
-                Saves a snapshot of both annotation sets and recording
-                selections in this local workspace. Reopening uses the saved
-                data, even if the original files or local annotations change.
-                Video files are not copied.
+                {saveMode === 'current' && activeId
+                  ? 'Updates this saved comparison with the current annotation sets and selections.'
+                  : 'Creates a new comparison and keeps existing saved records unchanged.'}{' '}
+                Data stays in this local workspace. Video files are not copied.
               </p>
               <div className="actions">
                 <button
@@ -264,7 +335,11 @@ export function CompareHistory({
                   Cancel
                 </button>
                 <button className="primary" disabled={busy || !name.trim()}>
-                  {busy ? 'Saving…' : 'Save'}
+                  {busy
+                    ? 'Saving…'
+                    : saveMode === 'current' && activeId
+                      ? 'Save current'
+                      : 'Save as new'}
                 </button>
               </div>
             </form>
@@ -291,7 +366,7 @@ export function CompareHistory({
                     <thead>
                       <tr>
                         <th>Comparison</th>
-                        <th>Created</th>
+                        <th>Saved</th>
                         <th>Actions</th>
                       </tr>
                     </thead>
@@ -306,7 +381,9 @@ export function CompareHistory({
                             </div>
                           </td>
                           <td className="small">
-                            {new Date(item.created_at).toLocaleString()}
+                            {new Date(
+                              item.updated_at || item.created_at,
+                            ).toLocaleString()}
                           </td>
                           <td>
                             <div className="actions">
@@ -325,8 +402,11 @@ export function CompareHistory({
                                         await client.invalidateQueries({
                                           queryKey: ['comparisons'],
                                         })
-                                        if (activeId === item.id)
+                                        if (activeId === item.id) {
                                           setActiveId('')
+                                          setActiveName('')
+                                          setBaseline(null)
+                                        }
                                         setConfirmDelete(null)
                                       })
                                     }

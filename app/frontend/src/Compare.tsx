@@ -83,6 +83,18 @@ function phaseAt(intervals: CompareInterval[], ms: number): string | null {
   return null
 }
 
+const savedSlot = ({
+  name,
+  sourceLabel,
+  records,
+  selectedRecordKey,
+}: SlotState): SavedSlot => ({
+  name,
+  sourceLabel,
+  records,
+  selectedRecordKey,
+})
+
 export function ComparePage({ library }: { library: Library }) {
   const [slotA, setSlotA] = useState<SlotState>(() => emptySlot('Annotator A'))
   const [slotB, setSlotB] = useState<SlotState>(() => emptySlot('Annotator B'))
@@ -185,17 +197,8 @@ export function ComparePage({ library }: { library: Library }) {
       (currentPage - 1) * pageSize,
       currentPage * pageSize,
     ) || []
-  const savedSlot = ({
-    name,
-    sourceLabel,
-    records,
-    selectedRecordKey,
-  }: SlotState): SavedSlot => ({
-    name,
-    sourceLabel,
-    records,
-    selectedRecordKey,
-  })
+  const savedA = useMemo(() => savedSlot(slotA), [slotA])
+  const savedB = useMemo(() => savedSlot(slotB), [slotB])
 
   const selectedIndex =
     selected && summary
@@ -431,8 +434,8 @@ export function ComparePage({ library }: { library: Library }) {
           <CompareHistory
             loading={slotA.busy || slotB.busy}
             snapshot={{
-              slot_a: savedSlot(slotA),
-              slot_b: savedSlot(slotB),
+              slot_a: savedA,
+              slot_b: savedB,
               selected_key: selectedKey,
               page: currentPage,
               page_size: pageSize,

@@ -249,6 +249,11 @@ def comparison_get(snapshot_id: str):
     return comparisons.get(snapshot_id)
 
 
+@app.put("/api/comparisons/{snapshot_id}")
+def comparison_update(snapshot_id: str, body: comparisons.ComparisonSnapshot):
+    return comparisons.update(snapshot_id, body)
+
+
 @app.delete("/api/comparisons/{snapshot_id}")
 def comparison_delete(snapshot_id: str):
     comparisons.delete(snapshot_id)
