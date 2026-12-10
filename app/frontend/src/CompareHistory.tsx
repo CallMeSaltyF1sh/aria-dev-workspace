@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { IconHistory, IconDeviceFloppy, IconPlus } from '@tabler/icons-react'
+import {
+  IconHistory,
+  IconDeviceFloppy,
+  IconPlus,
+  IconTrash,
+} from '@tabler/icons-react'
 import { api } from './api'
 import { Modal } from './components'
 import { Select, SelectOption } from './Select'
@@ -75,6 +80,7 @@ export function CompareHistory({
   onLoadingChange: (loading: boolean) => void
 }) {
   const client = useQueryClient()
+  const [deleteCurrent, setDeleteCurrent] = useState(false)
   const [dialog, setDialog] = useState<'save' | 'history' | null>(null)
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
@@ -168,55 +174,70 @@ export function CompareHistory({
       setBusy(false)
     }
   }
+  const startNew = () => {
+    initialized.current = true
+    requestId.current++
+    setActiveId('')
+    setActiveName('')
+    setBaseline(null)
+    setNotice('')
+    setError('')
+    onNew()
+  }
+  const removeComparison = async (id: string) => {
+    await api('/comparisons/' + id, 'DELETE')
+    const remaining = await api<Summary[]>('/comparisons')
+    client.setQueryData(['comparisons'], remaining)
+    setConfirmDelete(null)
+    if (activeId === id) {
+      startNew()
+      if (remaining[0]) await openComparison(remaining[0].id)
+    }
+  }
   return (
     <>
       <div className="actions">
         {!!history.data?.length && (
-          <Select
-            aria-label="Saved comparison"
-            value={activeId}
-            disabled={loading || opening || busy}
-            style={{ width: 240, maxWidth: '100%' }}
-            onValueChange={(id) => {
-              if (id) void openComparison(id)
-            }}
-          >
-            <SelectOption value="" disabled>
-              New comparison
-            </SelectOption>
-            {history.data.map((item) => (
-              <SelectOption key={item.id} value={item.id}>
-                {item.name} ·{' '}
-                {new Date(item.updated_at || item.created_at).toLocaleString()}
+          <>
+            <Select
+              aria-label="Switch comparison"
+              value={activeId}
+              disabled={loading || opening || busy}
+              style={{ width: 240, maxWidth: '100%' }}
+              onValueChange={(id) => {
+                if (id) void openComparison(id)
+              }}
+            >
+              <SelectOption value="" disabled>
+                Switch comparison
               </SelectOption>
-            ))}
-          </Select>
+              {history.data.map((item) => (
+                <SelectOption key={item.id} value={item.id}>
+                  {item.name} ·{' '}
+                  {new Date(
+                    item.updated_at || item.created_at,
+                  ).toLocaleString()}
+                </SelectOption>
+              ))}
+            </Select>
+            <button
+              className="iconButton"
+              aria-label="Manage saved comparisons"
+              title="Manage saved comparisons"
+              disabled={loading || opening || busy}
+              onClick={() => {
+                setDialog('history')
+                setError('')
+                setConfirmDelete(null)
+              }}
+            >
+              <IconHistory size={16} />
+            </button>
+          </>
         )}
         <button
-          className="iconButton"
-          aria-label="Manage saved comparisons"
-          title="Manage saved comparisons"
-          disabled={loading || opening || busy}
-          onClick={() => {
-            setDialog('history')
-            setError('')
-            setConfirmDelete(null)
-          }}
-        >
-          <IconHistory size={16} />
-        </button>
-        <button
           disabled={loading || opening || busy || history.isPending}
-          onClick={() => {
-            initialized.current = true
-            requestId.current++
-            setActiveId('')
-            setActiveName('')
-            setBaseline(null)
-            setNotice('')
-            setError('')
-            onNew()
-          }}
+          onClick={startNew}
         >
           <IconPlus size={16} /> New comparison
         </button>
@@ -245,16 +266,74 @@ export function CompareHistory({
         >
           <IconDeviceFloppy size={16} /> Save comparison
         </button>
+        {activeId && (
+          <button
+            className="danger"
+            disabled={loading || opening || busy}
+            onClick={() => {
+              setError('')
+              setDeleteCurrent(true)
+            }}
+          >
+            <IconTrash size={16} /> Delete comparison
+          </button>
+        )}
         {(dirty || notice) && (
           <span className="small muted" role="status">
             {dirty ? 'Unsaved changes' : notice}
           </span>
         )}
       </div>
-      {!dialog && (error || history.error) && (
+      {!dialog && !deleteCurrent && (error || history.error) && (
         <p className="error" role="alert">
           {error || history.error?.message}
         </p>
+      )}
+      {deleteCurrent && (
+        <Modal
+          title="Delete comparison?"
+          onClose={() => {
+            if (!busy && !opening) setDeleteCurrent(false)
+          }}
+        >
+          <p>
+            Delete <strong>{activeName}</strong>?
+          </p>
+          <p className="small muted">
+            This removes the saved comparison. Original annotations and videos
+            are kept.
+          </p>
+          {dirty && (
+            <p className="small muted">
+              Unsaved changes to this comparison will also be discarded.
+            </p>
+          )}
+          <div className="actions">
+            <button
+              disabled={busy || opening}
+              onClick={() => setDeleteCurrent(false)}
+            >
+              Cancel
+            </button>
+            <button
+              className="danger"
+              disabled={busy || opening}
+              onClick={() =>
+                void perform(async () => {
+                  await removeComparison(activeId)
+                  setDeleteCurrent(false)
+                })
+              }
+            >
+              {busy ? 'Deleting…' : 'Delete'}
+            </button>
+          </div>
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+        </Modal>
       )}
       {dialog && (
         <Modal
@@ -395,19 +474,7 @@ export function CompareHistory({
                                     disabled={busy || opening}
                                     onClick={() =>
                                       void perform(async () => {
-                                        await api(
-                                          '/comparisons/' + item.id,
-                                          'DELETE',
-                                        )
-                                        await client.invalidateQueries({
-                                          queryKey: ['comparisons'],
-                                        })
-                                        if (activeId === item.id) {
-                                          setActiveId('')
-                                          setActiveName('')
-                                          setBaseline(null)
-                                        }
-                                        setConfirmDelete(null)
+                                        await removeComparison(item.id)
                                       })
                                     }
                                   >
