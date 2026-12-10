@@ -1,3 +1,4 @@
+import { duration } from './duration'
 import { Select, SelectOption } from './Select'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -506,8 +507,12 @@ export function VlmPanel({
                 {error || job.data?.error}
               </p>
             )}
-            {(running || liveEvents.length > 0) && (
-              <LiveOutputLog events={liveEvents} running={running} />
+            {(running || liveEvents.length > 0 || job.data?.kind === 'vlm') && (
+              <LiveOutputLog
+                events={liveEvents}
+                running={running}
+                job={job.data}
+              />
             )}
           </div>
         )}
@@ -580,10 +585,28 @@ function formatUsage(usage?: VlmProgressEvent['usage']) {
 function LiveOutputLog({
   events,
   running,
+  job,
 }: {
   events: VlmProgressEvent[]
   running: boolean
+  job?: Job
 }) {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    if (!running) return
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [running])
+  const seconds =
+    job?.seconds ??
+    (running && job?.started_at
+      ? Math.max(0, (now - Date.parse(job.started_at)) / 1000)
+      : typeof job?.result?.seconds === 'number'
+        ? job.result.seconds
+        : null)
+  const status = String(
+    job?.result?.status || job?.status || 'unknown',
+  ).replaceAll('_', ' ')
   const [open, setOpen] = useState(running)
   const listRef = useRef<HTMLDivElement>(null)
   const stickRef = useRef(true)
@@ -613,6 +636,9 @@ function LiveOutputLog({
       <div className={styles.liveLogHead}>
         <span className="small">
           <strong>Live output</strong>
+          {' · '}
+          <span className="badge">{status}</span>
+          <span className="muted"> · Elapsed: {duration(seconds)}</span>
           <span className="muted">
             {' · '}
             {events.length} {events.length === 1 ? 'event' : 'events'}
@@ -909,8 +935,8 @@ function RunResult({
         </span>
         <span className="small muted">
           {value.counts.valid} valid · {value.counts.invalid_output} invalid
-          output · {value.counts.request_failed} failed · {value.seconds}s ·
-          garment {String(value.settings.garment)} ·{' '}
+          output · {value.counts.request_failed} failed ·{' '}
+          {duration(value.seconds)} · garment {String(value.settings.garment)} ·{' '}
           {isTwoStage
             ? 'two-stage (0.1s)'
             : `step ${Number(value.settings.step_ms) / 1000}s · context ±${Number(value.settings.context_ms) / 1000}s`}

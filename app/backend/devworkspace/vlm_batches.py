@@ -1,6 +1,7 @@
 """Persistent batch manifests referencing the existing, bounded processing queue."""
 
 import uuid
+from datetime import datetime
 
 from sqlalchemy import select
 
@@ -49,6 +50,7 @@ def create(name, items, settings):
             "id": batch_id,
             "name": name.strip() or "Batch VLM run",
             "created_at": services.now(),
+            "timing_version": 1,
             "settings": settings,
             "provider": route["provider"],
             "model": route["model"],
@@ -69,6 +71,7 @@ def create(name, items, settings):
                 child["job_id"] = job["id"]
             except Exception as error:
                 child["error"] = str(error)
+                child["finished_at"] = services.now()
             atomic_json(path(batch_id), value)
     return get(batch_id)
 
@@ -91,6 +94,18 @@ def get(batch_id):
         run_id = result.get("id")
         if run_id and not (WORK / "vlm" / child["asset_id"] / f"{run_id}.json").exists():
             run_id = None
+        elapsed = (job or {}).get("seconds")
+        if elapsed is None and (job or {}).get("status") == "running" and job.get("started_at"):
+            elapsed = max(
+                0,
+                round(
+                    (
+                        datetime.fromisoformat(services.now())
+                        - datetime.fromisoformat(job["started_at"])
+                    ).total_seconds(),
+                    1,
+                ),
+            )
         child.update(
             {
                 "status": result.get("status")
@@ -100,6 +115,8 @@ def get(batch_id):
                 "progress": (job or {}).get("progress"),
                 "run_id": run_id,
                 "counts": result.get("counts"),
+                "seconds": elapsed if elapsed is not None else result.get("seconds"),
+                "finished_at": (job or {}).get("finished_at") or child.get("finished_at"),
             }
         )
         if not job and not child["error"]:
@@ -118,7 +135,36 @@ def get(batch_id):
         status = "failed"
     else:
         status = "partially_completed"
-    return {**value, "status": status, "completed": completed, "total": len(states)}
+    finished_at = value.get("finished_at")
+    seconds = value.get("seconds")
+    if value.get("timing_version") == 1:
+        if completed == len(states):
+            ends = [child.get("finished_at") for child in value["children"]]
+            if all(ends):
+                finished_at = max(ends)
+        end = finished_at or (services.now() if status in {"queued", "running"} else None)
+        if end:
+            seconds = max(
+                0,
+                round(
+                    (
+                        datetime.fromisoformat(end) - datetime.fromisoformat(value["created_at"])
+                    ).total_seconds(),
+                    1,
+                ),
+            )
+    if finished_at and not value.get("finished_at"):
+        with LOCK:
+            saved = read_json(filename)
+            atomic_json(filename, {**saved, "finished_at": finished_at, "seconds": seconds})
+    return {
+        **value,
+        "status": status,
+        "completed": completed,
+        "total": len(states),
+        "seconds": seconds,
+        "finished_at": finished_at,
+    }
 
 
 def delete(batch_id):

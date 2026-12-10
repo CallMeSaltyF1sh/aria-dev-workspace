@@ -1,3 +1,4 @@
+import { duration } from './duration'
 import { Select, SelectOption } from './Select'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -80,6 +81,7 @@ export function BatchList() {
                   <th>Created</th>
                   <th>Model / prompt</th>
                   <th>Status</th>
+                  <th>Elapsed</th>
                   <th>Progress</th>
                   <th />
                 </tr>
@@ -100,6 +102,7 @@ export function BatchList() {
                     <td>
                       <span className="badge">{statusText(batch.status)}</span>
                     </td>
+                    <td className="small">{duration(batch.seconds)}</td>
                     <td className={styles.progressCell}>
                       <span className="small">
                         {batch.completed}/{batch.total} finished
@@ -678,7 +681,12 @@ export function BatchDetail({ id }: { id: string }) {
       <section className="card">
         <div className="cardHead">
           <h2>Progress</h2>
-          <span className="badge">{statusText(value.status)}</span>
+          <div className="actions">
+            <span className="small muted">
+              Elapsed: {duration(value.seconds)}
+            </span>
+            <span className="badge">{statusText(value.status)}</span>
+          </div>
         </div>
         <div className="cardBody stack">
           <span>
@@ -733,6 +741,7 @@ export function BatchDetail({ id }: { id: string }) {
                 <th>Recording</th>
                 <th>Garment</th>
                 <th>Status</th>
+                <th>Elapsed</th>
                 <th>Progress / error</th>
                 <th>Result</th>
               </tr>
@@ -749,6 +758,7 @@ export function BatchDetail({ id }: { id: string }) {
                   <td>
                     <span className="badge">{statusText(child.status)}</span>
                   </td>
+                  <td className="small">{duration(child.seconds)}</td>
                   <td className={styles.errorCell}>
                     {child.progress &&
                       ![

@@ -1,3 +1,4 @@
+import { duration } from './duration'
 import { Select, SelectOption } from './Select'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -152,6 +153,7 @@ export function TasksPage() {
                   <th>Prompt</th>
                   <th>Status</th>
                   <th>Model and setup</th>
+                  <th>Elapsed</th>
                   <th>Answers</th>
                   <th />
                 </tr>
@@ -200,6 +202,7 @@ export function TasksPage() {
                     <td className="small">
                       {providerName(run.provider)} · {setup(run)}
                     </td>
+                    <td className="small">{duration(run.seconds)}</td>
                     <td className="small">{answers(run)}</td>
                     <td onClick={(e) => e.stopPropagation()}>
                       <button

@@ -919,7 +919,8 @@ def run(asset, settings, progress=lambda *_: None, cancel_event=None):
 
 
 def summary(value):
-    return {key: value[key] for key in ("id", "created_at", "settings", "seconds", "counts")} | {
+    return {key: value[key] for key in ("id", "created_at", "settings", "counts")} | {
+        "seconds": value.get("seconds"),
         "mode": value.get("mode", value.get("settings", {}).get("mode", "slide")),
         "status": value.get("status", outcome(value["counts"])),
         "error": value.get("error"),
