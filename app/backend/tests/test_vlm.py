@@ -679,3 +679,16 @@ def test_delete_single_and_bulk_vlm_runs(client, video, monkeypatch):
     )
     assert bulk.status_code == 200 and bulk.json() == {"deleted": 2}
     assert client.get("/api/vlm/runs").json() == []
+
+
+def test_two_stage_sampling_scales_step_and_boundary_radius_with_duration():
+    assert vlm.coarse_step_ms(2000) == 200
+    assert vlm.coarse_step_ms(60_000) == 1000
+    assert vlm.coarse_step_ms(100_000) == 1000
+    assert vlm.coarse_step_ms(150_000) == 1500
+    assert vlm.coarse_step_ms(210_000) == 2100
+
+    assert vlm.boundary_radius_ms(200) == 1200
+    assert vlm.boundary_radius_ms(1000) == 1200
+    assert vlm.boundary_radius_ms(1500) == 1700
+    assert vlm.boundary_radius_ms(2100) == 2300

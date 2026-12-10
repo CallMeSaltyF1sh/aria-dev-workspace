@@ -34,7 +34,8 @@ Why each flag matters:
 
 - `--host 127.0.0.1`: for a standalone GPU server, the API is reachable only from that server and the workspace reaches it through SSH. On Arrhenius, the login node forwards to the **compute node's network port**, so use the cluster-specific host setting in [Section 6](#6-arrhenius-cluster-connection).
 - `--port 18000`: any free port works; the examples below assume 18000. Do not use 8000 on your own machine, because the workspace backend uses it.
-- `--max-model-len 32000`: two-stage mode sends up to 60 frames (about 200 tokens each at 512 px) in one request. 32k leaves room for that plus a 16k reasoning budget.
+- `--max-model-len 65536` (on 96 GB GH200; use `32000` on 24 GB GPUs): two-stage mode sends up to 100 frames (about 300 tokens each at 640 px) in Stage 1. 64k leaves comfortable room for that plus output or optional reasoning tokens.
+- `--limit-mm-per-prompt '{"image": 128}'`: ensures vLLM accepts up to 100+ frames in a single Stage 1 request.
 - `--max-num-seqs 8`: matches the workspace's default of 8 concurrent requests per recording.
 - `--reasoning-parser qwen3`: if thinking is enabled, the reasoning text is returned separately and does not corrupt the JSON answer.
 - `--default-chat-template-kwargs '{"enable_thinking": false}'`: Qwen3.5 thinks by default, which made each request about **10× slower** in the pilot with no clear accuracy gain. The workspace turns thinking back on per request when you choose **Reasoning: Low/Medium**.
@@ -198,7 +199,9 @@ apptainer exec --nv "$VLM_DIR/vllm-openai-aarch64.sif" vllm --version
      "$VLM_DIR/vllm-openai-aarch64.sif" \
      vllm serve Qwen/Qwen3.5-9B \
        --host 0.0.0.0 --port 18000 \
-       --max-model-len 32000 --max-num-seqs 2 \
+       --max-model-len 65536 --max-num-seqs 8 \
+       --limit-mm-per-prompt '{"image": 128}' \
+       --gpu-memory-utilization 0.90 \
        --reasoning-parser qwen3 \
        --default-chat-template-kwargs '{"enable_thinking": false}'
    ```

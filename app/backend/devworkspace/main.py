@@ -624,11 +624,12 @@ def preview_vlm_prompt(asset_id: str, body: VlmPromptPreviewInput):
     garment = body.garment or "<garment>"
     if body.mode == "two_stage":
         step_ms = vlm.coarse_step_ms(duration_ms)
+        radius_s = round(vlm.boundary_radius_ms(step_ms) / 1000, 1)
         coarse_count = max(1, len(range(0, max(1, int(duration_ms)), step_ms)))
         duration_s = duration_ms / 1000
         approx_s = round(duration_s / 2, 1)
-        w0_s = max(0.0, round(approx_s - 1.2, 1))
-        w1_s = min(round(duration_s, 1), round(approx_s + 1.2, 1))
+        w0_s = max(0.0, round(approx_s - radius_s, 1))
+        w1_s = min(round(duration_s, 1), round(approx_s + radius_s, 1))
         boundary_n = max(1, round((w1_s - w0_s) / 0.1) + 1)
         stages = [
             {
@@ -649,7 +650,7 @@ def preview_vlm_prompt(asset_id: str, body: VlmPromptPreviewInput):
                 "key": "boundary",
                 "title": "Stage 2 · Boundary refinement (example)",
                 "meta": (
-                    f"0.1 s step · ±1.2 s around each transition "
+                    f"0.1 s step · ±{radius_s:g} s around each transition "
                     f"(example P3 → P4 near t={approx_s:.1f} s)"
                 ),
                 "text": prompts.render_boundary(
