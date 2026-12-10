@@ -219,7 +219,7 @@ export function CompareHistory({
           disabled={loading || opening || busy || history.isPending}
           onClick={startNew}
         >
-          <IconPlus size={16} /> New comparison
+          <IconPlus size={16} /> New
         </button>
         <button
           className="primary"
@@ -244,7 +244,7 @@ export function CompareHistory({
             setDialog('save')
           }}
         >
-          <IconDeviceFloppy size={16} /> Save comparison
+          <IconDeviceFloppy size={16} /> Save
         </button>
         {activeId && (
           <button
