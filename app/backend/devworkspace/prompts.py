@@ -97,7 +97,7 @@ Dressing phases:
 
 Labelling guidance:
 {guidance}
-(Apply the phase criteria above to segment the full timeline from 0.0 s to {duration_s:.1f} s into contiguous phases rather than a single TARGET frame. Use the global progression from start to finish so brief hand adjustments are not mistaken for whole-phase reversals. Adjacent segments must have different labels and cover [0.0, {duration_s:.1f}] without gaps.)
+(Segment the full timeline from 0.0 s to {duration_s:.1f} s into contiguous phases using the criteria above. Allow genuine phase reversals, retries, and skipped phases whenever the visible action changes; only ignore momentary micro-pauses or minor grip shifts within an ongoing action. Adjacent segments must have different labels and cover [0.0, {duration_s:.1f}] without gaps.)
 
 Return only a JSON object in this format:
 {{"segments": [

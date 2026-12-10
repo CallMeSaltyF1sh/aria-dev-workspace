@@ -56,8 +56,8 @@ def test_vlm_run_retries_invalid_output_and_saves(client, video, monkeypatch):
     assert [r["id"] for r in runs] == [job["result"]["id"]]
     run = client.get(f"{url}/{runs[0]['id']}").json()
     assert [w["label"] for w in run["windows"]] == ["P0", "P0", "P1"]
-    assert run["prompt_id"] == "v2" and run["prompt_hash"] == vlm.prompts.get("v2")["hash"]
-    assert run["prompt"]["name"] == "Manual Phase Annotation Guidelines (P0-P6)"
+    assert run["prompt_id"] == "v3" and run["prompt_hash"] == vlm.prompts.get("v3")["hash"]
+    assert run["prompt"]["name"] == "Manual Phase Annotation Guidelines (P0-P6, boundary & retry clarity)"
     end = run["windows"][-1]["end_ms"]  # Probed duration, not the -t passed to ffmpeg.
     assert run["phases"] == [
         {"label": "P0", "start_ms": 0, "end_ms": 1000},
@@ -315,7 +315,7 @@ def test_all_runs_lists_runs_from_every_recording(client, video, monkeypatch):
         assert job["status"] == "completed", job
     items = client.get("/api/vlm/runs").json()
     assert [i["video_id"] for i in items] == ["second.mp4", "sample.mp4"]  # Newest first.
-    assert all(i["prompt_id"] == "v2" and i["counts"]["valid"] == 2 for i in items)
+    assert all(i["prompt_id"] == "v3" and i["counts"]["valid"] == 2 for i in items)
     assert "agreement" not in items[0]
 
 
@@ -516,7 +516,7 @@ def test_vlm_export_phases_for_annotation_comparison(client, video, monkeypatch)
     assert value["kind"] == "vlm_run_export" and value["counts"]["run_count"] == 1
     record = value["records"][0]
     assert record["video_id"] == asset["path"] and record["source_hash"] == asset["hash"]
-    assert record["model"] == "qwen3-vl-plus" and record["prompt_id"] == "v2"
+    assert record["model"] == "qwen3-vl-plus" and record["prompt_id"] == "v3"
     assert [p["phase"] for p in record["phases"]] == ["P0", "P1"]
     assert "windows" not in record
 

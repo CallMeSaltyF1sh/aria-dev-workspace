@@ -40,7 +40,7 @@ def test_v1_is_the_prompt_runs_used_before_versions(client):
     assert v1["hash"] == "ad9618fe50c4"
     assert "mannequin with a zip-up jacket" in v1["example"]
     assert "[TARGET] is at t=12.30 s" in v1["example"]
-    assert [p["id"] for p in client.get("/api/prompts").json()] == ["v2", "v1"]
+    assert [p["id"] for p in client.get("/api/prompts").json()] == ["v3", "v2", "v1"]
     assert client.get("/api/prompts/v9").status_code == 404
     assert client.get("/api/prompts/..%2Fsecrets").status_code == 404
 
@@ -55,14 +55,14 @@ def test_new_version_is_a_new_file_and_v1_is_untouched(client):
     ).json()
     assert "it is not P4" in preview["example"]
     created = client.post("/api/prompts", json=body).json()
-    assert created["id"] == "v3" and created["based_on"] == "v2"
+    assert created["id"] == "v4" and created["based_on"] == "v2"
     assert created["hash"] == preview["hash"] != prompts.get("v2")["hash"]
-    assert json.loads((PROMPTS / "v3.json").read_text())["note"] == "P2 vs P4"
+    assert json.loads((PROMPTS / "v4.json").read_text())["note"] == "P2 vs P4"
     assert (PROMPTS / "v2.json").read_bytes() == before
-    assert [p["id"] for p in client.get("/api/prompts").json()] == ["v3", "v2", "v1"]
+    assert [p["id"] for p in client.get("/api/prompts").json()] == ["v4", "v3", "v2", "v1"]
     # Saving the same wording again is refused.
     response = client.post("/api/prompts", json=body | {"name": "Again"})
-    assert response.status_code == 400 and "identical to v3" in response.json()["detail"]
+    assert response.status_code == 400 and "identical to v4" in response.json()["detail"]
 
 
 def test_invalid_wording_is_refused(client):
@@ -81,7 +81,7 @@ def test_invalid_wording_is_refused(client):
         assert response.status_code == 400, change
         assert message in response.json()["detail"]
     assert client.post("/api/prompts", json=draft(client, based_on="v7")).status_code == 404
-    assert not (PROMPTS / "v3.json").exists()
+    assert not (PROMPTS / "v4.json").exists()
 
 
 def test_run_uses_the_chosen_version(client, video, monkeypatch):
@@ -97,7 +97,7 @@ def test_run_uses_the_chosen_version(client, video, monkeypatch):
     monkeypatch.setattr(vlm, "api_key", lambda: "test")
     monkeypatch.setattr(vlm, "call", fake)
     url = f"/api/assets/{asset['id']}/vlm"
-    for body, expected in (({}, "v3"), ({"prompt_id": "v1"}, "v1")):
+    for body, expected in (({}, "v4"), ({"prompt_id": "v1"}, "v1")):
         sent.clear()
         job = client.post(url, json={"garment": "G1", "step_ms": 1000} | body).json()
         for _ in range(200):
@@ -107,17 +107,19 @@ def test_run_uses_the_chosen_version(client, video, monkeypatch):
             time.sleep(0.05)
         assert job["status"] == "completed", job
         assert job["result"]["settings"]["prompt_id"] == expected
-        assert ("Grab Garment" in sent[0]) == (expected == "v3")
+        assert ("Grab Garment" in sent[0]) == (expected == "v4")
         assert "button-up shirt" in sent[0]
     response = client.post(url, json={"garment": "G1", "prompt_id": "v9"})
     assert response.status_code == 404
-    assert prompts.latest() == "v3"
+    assert prompts.latest() == "v4"
 
 
 def test_prompt_preview_and_vlm_run_preview_support_two_stage_and_slide(client, video):
     asset = client.post("/api/scan").json()["assets"][0]
-    detail = client.get("/api/prompts/v2").json()
+    detail = client.get("/api/prompts/v3").json()
     assert "segments" in detail["example_coarse"]
+    assert "Allow genuine phase reversals" in detail["example_coarse"]
+    assert "global progression from start to finish" not in detail["example_coarse"]
     assert "transition_s" in detail["example_boundary"]
     assert "TARGET" in detail["example"]
 
