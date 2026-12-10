@@ -30,7 +30,7 @@ def client():
                 shutil.rmtree(path)
             else:
                 path.unlink()
-        for name in ("annotations", "frames", "exports", "vlm_batches"):
+        for name in ("annotations", "frames", "exports", "vlm_batches", "comparisons"):
             shutil.rmtree(WORK / name, ignore_errors=True)
         (WORK / "folders.json").unlink(missing_ok=True)
         shutil.rmtree(PROMPTS, ignore_errors=True)

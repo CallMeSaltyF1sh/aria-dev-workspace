@@ -20,6 +20,7 @@ from . import (
     folder_picker,
     frame_sets,
     annotation_exports,
+    comparisons,
     annotation_imports,
     prompts,
     vlm,
@@ -231,6 +232,32 @@ def annotation_import(
     overwrite: list[str] = Form(default=[]),
 ):
     return annotation_imports.apply(file.file.read(), token, overwrite)
+
+
+@app.get("/api/comparisons")
+def comparison_list():
+    return comparisons.listing()
+
+
+@app.post("/api/comparisons")
+def comparison_create(body: comparisons.ComparisonSnapshot):
+    return comparisons.create(body)
+
+
+@app.get("/api/comparisons/{snapshot_id}")
+def comparison_get(snapshot_id: str):
+    return comparisons.get(snapshot_id)
+
+
+@app.put("/api/comparisons/{snapshot_id}")
+def comparison_update(snapshot_id: str, body: comparisons.ComparisonSnapshot):
+    return comparisons.update(snapshot_id, body)
+
+
+@app.delete("/api/comparisons/{snapshot_id}")
+def comparison_delete(snapshot_id: str):
+    comparisons.delete(snapshot_id)
+    return {"deleted": 1}
 
 
 @app.get("/api/annotations/records")

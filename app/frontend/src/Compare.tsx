@@ -1,5 +1,11 @@
-import { useMemo, useRef, useState } from 'react'
-import { IconDatabase, IconUpload, IconX } from '@tabler/icons-react'
+import { useCallback, useMemo, useRef, useState } from 'react'
+import {
+  IconArrowLeft,
+  IconArrowRight,
+  IconDatabase,
+  IconUpload,
+  IconX,
+} from '@tabler/icons-react'
 import { api, time, type Library } from './api'
 import { Select, SelectOption } from './Select'
 import {
@@ -9,6 +15,11 @@ import {
   type VideoComparison,
 } from './compareModel'
 import styles from './Compare.module.css'
+import {
+  CompareHistory,
+  type SavedComparison,
+  type SavedSlot,
+} from './CompareHistory'
 
 interface SlotState {
   name: string
@@ -72,12 +83,27 @@ function phaseAt(intervals: CompareInterval[], ms: number): string | null {
   return null
 }
 
+const savedSlot = ({
+  name,
+  sourceLabel,
+  records,
+  selectedRecordKey,
+}: SlotState): SavedSlot => ({
+  name,
+  sourceLabel,
+  records,
+  selectedRecordKey,
+})
+
 export function ComparePage({ library }: { library: Library }) {
   const [slotA, setSlotA] = useState<SlotState>(() => emptySlot('Annotator A'))
   const [slotB, setSlotB] = useState<SlotState>(() => emptySlot('Annotator B'))
   const [dragging, setDragging] = useState<'A' | 'B' | null>(null)
   const [selectedKey, setSelectedKey] = useState<string>('')
   const [currentMs, setCurrentMs] = useState(0)
+  const [restoring, setRestoring] = useState(true)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState<5 | 10 | 15 | 20>(10)
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const inputARef = useRef<HTMLInputElement | null>(null)
   const inputBRef = useRef<HTMLInputElement | null>(null)
@@ -90,6 +116,8 @@ export function ComparePage({ library }: { library: Library }) {
   const loadFile = async (which: 'A' | 'B', file: File | undefined) => {
     if (!file) return
     const setSlot = which === 'A' ? setSlotA : setSlotB
+    setPage(1)
+    setSelectedKey('')
     setSlot((prev) => ({ ...prev, busy: true, error: '' }))
     try {
       const form = new FormData()
@@ -118,6 +146,8 @@ export function ComparePage({ library }: { library: Library }) {
 
   const loadLocal = async (which: 'A' | 'B') => {
     const setSlot = which === 'A' ? setSlotA : setSlotB
+    setPage(1)
+    setSelectedKey('')
     setSlot((prev) => ({ ...prev, busy: true, error: '' }))
     try {
       const records = await api<CompareRecord[]>('/annotations/records')
@@ -156,6 +186,37 @@ export function ComparePage({ library }: { library: Library }) {
       summary.matched[0]
     )
   }, [summary, selectedKey])
+
+  const pageCount = Math.max(
+    1,
+    Math.ceil((summary?.matched.length || 0) / pageSize),
+  )
+  const currentPage = Math.min(page, pageCount)
+  const visibleRecordings =
+    summary?.matched.slice(
+      (currentPage - 1) * pageSize,
+      currentPage * pageSize,
+    ) || []
+  const savedA = useMemo(() => savedSlot(slotA), [slotA])
+  const savedB = useMemo(() => savedSlot(slotB), [slotB])
+
+  const selectedIndex =
+    selected && summary
+      ? summary.matched.findIndex((item) => item.key === selected.key)
+      : -1
+  const selectRecording = (item: VideoComparison) => {
+    videoRef.current?.pause()
+    if (videoRef.current) videoRef.current.currentTime = 0
+    setSelectedKey(item.key)
+    setCurrentMs(0)
+  }
+  const moveRecording = (offset: number) => {
+    const index = selectedIndex + offset
+    const item = summary?.matched[index]
+    if (!item) return
+    selectRecording(item)
+    setPage(Math.floor(index / pageSize) + 1)
+  }
 
   const bothLoaded = slotA.records.length > 0 && slotB.records.length > 0
 
@@ -310,9 +371,11 @@ export function ComparePage({ library }: { library: Library }) {
                   className={styles.recordSelect}
                   value={slot.selectedRecordKey}
                   aria-label={`Select recording for Annotator ${which}`}
-                  onValueChange={(value) =>
+                  onValueChange={(value) => {
+                    setPage(1)
+                    setSelectedKey('')
                     setSlot((prev) => ({ ...prev, selectedRecordKey: value }))
-                  }
+                  }}
                 >
                   <SelectOption value="">
                     All recordings ({slot.records.length})
@@ -340,30 +403,68 @@ export function ComparePage({ library }: { library: Library }) {
     )
   }
 
+  const restoreComparison = useCallback((saved: SavedComparison) => {
+    videoRef.current?.pause()
+    setSlotA({ ...saved.slot_a, busy: false, error: '' })
+    setSlotB({ ...saved.slot_b, busy: false, error: '' })
+    setSelectedKey(saved.selected_key)
+    setPage(saved.page)
+    setPageSize(saved.page_size)
+    setCurrentMs(0)
+  }, [])
+  const newComparison = () => {
+    videoRef.current?.pause()
+    setDragging(null)
+    setSlotA(emptySlot('Annotator A'))
+    setSlotB(emptySlot('Annotator B'))
+    setSelectedKey('')
+    setCurrentMs(0)
+    setPage(1)
+    setPageSize(10)
+  }
+
   const livePhaseA = selected ? phaseAt(selected.a.intervals, currentMs) : null
   const livePhaseB = selected ? phaseAt(selected.b.intervals, currentMs) : null
 
   return (
     <>
       <div className={styles.header}>
-        <div>
-          <h1>Compare</h1>
-          <p className="small muted" style={{ margin: 0 }}>
-            Instant comparison for human annotations and VLM run exports,
-            matched by video content hash. Local annotations are never modified.
-          </p>
+        <h1>Compare</h1>
+        <div className={styles.historyActions}>
+          <CompareHistory
+            loading={slotA.busy || slotB.busy}
+            snapshot={{
+              slot_a: savedA,
+              slot_b: savedB,
+              selected_key: selectedKey,
+              page: currentPage,
+              page_size: pageSize,
+            }}
+            onRestore={restoreComparison}
+            onNew={newComparison}
+            onLoadingChange={setRestoring}
+          />
         </div>
+        <p className="small muted" style={{ margin: 0 }}>
+          Instant comparison for human annotations and VLM run exports, matched
+          by video content hash. Local annotations are never modified.
+        </p>
       </div>
-
-      <div className={styles.slots}>
-        {renderSlot('A', slotA)}
-        <div className={styles.vsDivider} aria-hidden="true">
-          <span className={styles.vsBadge}>vs</span>
+      {restoring ? (
+        <div className="card empty" role="status">
+          Loading comparison…
         </div>
-        {renderSlot('B', slotB)}
-      </div>
+      ) : (
+        <div className={styles.slots}>
+          {renderSlot('A', slotA)}
+          <div className={styles.vsDivider} aria-hidden="true">
+            <span className={styles.vsBadge}>vs</span>
+          </div>
+          {renderSlot('B', slotB)}
+        </div>
+      )}
 
-      {!summary && (
+      {!restoring && !summary && (
         <div className={`card ${styles.emptyGuide}`}>
           <p className={styles.emptyGuideTitle}>
             Load two annotation sets to compare
@@ -377,7 +478,7 @@ export function ComparePage({ library }: { library: Library }) {
         </div>
       )}
 
-      {summary && (
+      {!restoring && summary && (
         <>
           <div className={styles.metrics}>
             <div className={`card ${styles.metricCard}`}>
@@ -426,6 +527,8 @@ export function ComparePage({ library }: { library: Library }) {
             <div className="card empty">
               No matching recordings found between {slotA.name} and {slotB.name}
               . Recordings are paired by video content hash (source_hash).
+              <UnmatchedRecords name={slotA.name} records={summary.onlyA} />
+              <UnmatchedRecords name={slotB.name} records={summary.onlyB} />
             </div>
           ) : (
             <>
@@ -448,14 +551,11 @@ export function ComparePage({ library }: { library: Library }) {
                       </tr>
                     </thead>
                     <tbody>
-                      {summary.matched.map((item) => (
+                      {visibleRecordings.map((item) => (
                         <tr
                           key={item.key}
                           className={`${styles.videoRow} ${selected?.key === item.key ? styles.videoRowActive : ''}`}
-                          onClick={() => {
-                            setSelectedKey(item.key)
-                            setCurrentMs(0)
-                          }}
+                          onClick={() => selectRecording(item)}
                         >
                           <td>{item.label}</td>
                           <td>{fmtSec(item.duration_ms)}</td>
@@ -467,19 +567,58 @@ export function ComparePage({ library }: { library: Library }) {
                     </tbody>
                   </table>
                 </div>
+                <div className={styles.pagination}>
+                  <label className="check">
+                    Per page
+                    <Select
+                      aria-label="Recordings per page"
+                      value={pageSize}
+                      onValueChange={(value) => {
+                        setPageSize(Number(value) as 5 | 10 | 15 | 20)
+                        setPage(1)
+                      }}
+                    >
+                      {[5, 10, 15, 20].map((size) => (
+                        <SelectOption key={size} value={size}>
+                          {size}
+                        </SelectOption>
+                      ))}
+                    </Select>
+                  </label>
+                  <span className="small muted">
+                    {(currentPage - 1) * pageSize + 1}–
+                    {Math.min(currentPage * pageSize, summary.matched.length)}{' '}
+                    of {summary.matched.length} · Page {currentPage} of{' '}
+                    {pageCount}
+                  </span>
+                  <div className="actions">
+                    <button
+                      disabled={currentPage === 1}
+                      onClick={() => setPage(currentPage - 1)}
+                    >
+                      Previous page
+                    </button>
+                    <button
+                      disabled={currentPage === pageCount}
+                      onClick={() => setPage(currentPage + 1)}
+                    >
+                      Next page
+                    </button>
+                  </div>
+                </div>
                 {(summary.onlyA.length > 0 || summary.onlyB.length > 0) && (
                   <div className={styles.sectionBody}>
                     {summary.onlyA.length > 0 && (
-                      <div className={styles.unmatchedNote}>
-                        Only in {slotA.name}:{' '}
-                        {summary.onlyA.map((r) => r.video_id).join(', ')}
-                      </div>
+                      <UnmatchedRecords
+                        name={slotA.name}
+                        records={summary.onlyA}
+                      />
                     )}
                     {summary.onlyB.length > 0 && (
-                      <div className={styles.unmatchedNote}>
-                        Only in {slotB.name}:{' '}
-                        {summary.onlyB.map((r) => r.video_id).join(', ')}
-                      </div>
+                      <UnmatchedRecords
+                        name={slotB.name}
+                        records={summary.onlyB}
+                      />
                     )}
                   </div>
                 )}
@@ -487,12 +626,33 @@ export function ComparePage({ library }: { library: Library }) {
 
               {selected && (
                 <section className={`card ${styles.section}`}>
-                  <div className={styles.sectionHead}>
-                    <h2>{selected.label}</h2>
-                    <span className="small muted">
-                      Agreement {fmtPct(selected.agreement)} · κ{' '}
-                      {fmtKappa(selected.kappa)}
-                    </span>
+                  <div
+                    className={`${styles.sectionHead} ${styles.recordingHeader}`}
+                  >
+                    <div className={styles.recordingHeading}>
+                      <h2>{selected.label}</h2>
+                      <span className="small muted">
+                        Agreement {fmtPct(selected.agreement)} · κ{' '}
+                        {fmtKappa(selected.kappa)}
+                      </span>
+                    </div>
+                    <div className="actions">
+                      <span className="small muted">
+                        {selectedIndex + 1} / {summary.matched.length}
+                      </span>
+                      <button
+                        disabled={selectedIndex <= 0}
+                        onClick={() => moveRecording(-1)}
+                      >
+                        <IconArrowLeft size={15} /> Previous recording
+                      </button>
+                      <button
+                        disabled={selectedIndex >= summary.matched.length - 1}
+                        onClick={() => moveRecording(1)}
+                      >
+                        Next recording <IconArrowRight size={15} />
+                      </button>
+                    </div>
                   </div>
                   <div className={styles.sectionBody}>
                     {selected.assetId ? (
@@ -787,5 +947,27 @@ export function ComparePage({ library }: { library: Library }) {
         </>
       )}
     </>
+  )
+}
+
+function UnmatchedRecords({
+  name,
+  records,
+}: {
+  name: string
+  records: CompareRecord[]
+}) {
+  return (
+    <details className={styles.unmatchedNote}>
+      <summary>
+        Only in {name} · {records.length} recording
+        {records.length === 1 ? '' : 's'}
+      </summary>
+      <ul>
+        {records.map((record, index) => (
+          <li key={recordKey(record) + index}>{record.video_id}</li>
+        ))}
+      </ul>
+    </details>
   )
 }

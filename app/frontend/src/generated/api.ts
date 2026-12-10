@@ -193,6 +193,43 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/comparisons': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Comparison List */
+    get: operations['comparison_list_api_comparisons_get']
+    put?: never
+    /** Comparison Create */
+    post: operations['comparison_create_api_comparisons_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/comparisons/{snapshot_id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Comparison Get */
+    get: operations['comparison_get_api_comparisons__snapshot_id__get']
+    /** Comparison Update */
+    put: operations['comparison_update_api_comparisons__snapshot_id__put']
+    post?: never
+    /** Comparison Delete */
+    delete: operations['comparison_delete_api_comparisons__snapshot_id__delete']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/annotations/records': {
     parameters: {
       query?: never
@@ -1014,6 +1051,73 @@ export interface components {
        * @default false
        */
       allow_duplicate: boolean
+    }
+    /** ComparisonInterval */
+    ComparisonInterval: {
+      /** Start Ms */
+      start_ms: number
+      /** End Ms */
+      end_ms: number
+      /** Phase */
+      phase: string | null
+    }
+    /** ComparisonRecord */
+    ComparisonRecord: {
+      /** Video Id */
+      video_id: string
+      /** Source Hash */
+      source_hash: string
+      /** Duration Ms */
+      duration_ms: number
+      /** Labels Version */
+      labels_version: string
+      /** Intervals */
+      intervals: components['schemas']['ComparisonInterval'][]
+      /** Source Kind */
+      source_kind?: ('human' | 'vlm') | null
+      /** Run Id */
+      run_id?: string | null
+      /** Model */
+      model?: string | null
+      /** Prompt Id */
+      prompt_id?: string | null
+    }
+    /** ComparisonSlot */
+    ComparisonSlot: {
+      /** Name */
+      name: string
+      /** Sourcelabel */
+      sourceLabel: string
+      /** Records */
+      records: components['schemas']['ComparisonRecord'][]
+      /**
+       * Selectedrecordkey
+       * @default
+       */
+      selectedRecordKey: string
+    }
+    /** ComparisonSnapshot */
+    ComparisonSnapshot: {
+      /** Name */
+      name: string
+      slot_a: components['schemas']['ComparisonSlot']
+      slot_b: components['schemas']['ComparisonSlot']
+      /**
+       * Selected Key
+       * @default
+       */
+      selected_key: string
+      /**
+       * Page
+       * @default 1
+       */
+      page: number
+      /**
+       * Page Size
+       * @default 10
+       * @enum {integer}
+       */
+      page_size: 5 | 10 | 15 | 20
     }
     /** DeleteInput */
     DeleteInput: {
@@ -2224,6 +2328,156 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['AnnotationImportResult']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  comparison_list_api_comparisons_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+    }
+  }
+  comparison_create_api_comparisons_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ComparisonSnapshot']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  comparison_get_api_comparisons__snapshot_id__get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        snapshot_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  comparison_update_api_comparisons__snapshot_id__put: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        snapshot_id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ComparisonSnapshot']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  comparison_delete_api_comparisons__snapshot_id__delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        snapshot_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
         }
       }
       /** @description Validation Error */
