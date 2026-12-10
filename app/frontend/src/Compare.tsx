@@ -9,6 +9,7 @@ import {
   type VideoComparison,
 } from './compareModel'
 import styles from './Compare.module.css'
+import { CompareHistory, type SavedSlot } from './CompareHistory'
 
 interface SlotState {
   name: string
@@ -78,6 +79,8 @@ export function ComparePage({ library }: { library: Library }) {
   const [dragging, setDragging] = useState<'A' | 'B' | null>(null)
   const [selectedKey, setSelectedKey] = useState<string>('')
   const [currentMs, setCurrentMs] = useState(0)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState<5 | 10 | 15 | 20>(10)
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const inputARef = useRef<HTMLInputElement | null>(null)
   const inputBRef = useRef<HTMLInputElement | null>(null)
@@ -90,6 +93,8 @@ export function ComparePage({ library }: { library: Library }) {
   const loadFile = async (which: 'A' | 'B', file: File | undefined) => {
     if (!file) return
     const setSlot = which === 'A' ? setSlotA : setSlotB
+    setPage(1)
+    setSelectedKey('')
     setSlot((prev) => ({ ...prev, busy: true, error: '' }))
     try {
       const form = new FormData()
@@ -118,6 +123,8 @@ export function ComparePage({ library }: { library: Library }) {
 
   const loadLocal = async (which: 'A' | 'B') => {
     const setSlot = which === 'A' ? setSlotA : setSlotB
+    setPage(1)
+    setSelectedKey('')
     setSlot((prev) => ({ ...prev, busy: true, error: '' }))
     try {
       const records = await api<CompareRecord[]>('/annotations/records')
@@ -156,6 +163,28 @@ export function ComparePage({ library }: { library: Library }) {
       summary.matched[0]
     )
   }, [summary, selectedKey])
+
+  const pageCount = Math.max(
+    1,
+    Math.ceil((summary?.matched.length || 0) / pageSize),
+  )
+  const currentPage = Math.min(page, pageCount)
+  const visibleRecordings =
+    summary?.matched.slice(
+      (currentPage - 1) * pageSize,
+      currentPage * pageSize,
+    ) || []
+  const savedSlot = ({
+    name,
+    sourceLabel,
+    records,
+    selectedRecordKey,
+  }: SlotState): SavedSlot => ({
+    name,
+    sourceLabel,
+    records,
+    selectedRecordKey,
+  })
 
   const bothLoaded = slotA.records.length > 0 && slotB.records.length > 0
 
@@ -310,9 +339,11 @@ export function ComparePage({ library }: { library: Library }) {
                   className={styles.recordSelect}
                   value={slot.selectedRecordKey}
                   aria-label={`Select recording for Annotator ${which}`}
-                  onValueChange={(value) =>
+                  onValueChange={(value) => {
+                    setPage(1)
+                    setSelectedKey('')
                     setSlot((prev) => ({ ...prev, selectedRecordKey: value }))
-                  }
+                  }}
                 >
                   <SelectOption value="">
                     All recordings ({slot.records.length})
@@ -355,6 +386,26 @@ export function ComparePage({ library }: { library: Library }) {
         </div>
       </div>
 
+      <div className={styles.historyActions}>
+        <CompareHistory
+          loading={slotA.busy || slotB.busy}
+          snapshot={{
+            slot_a: savedSlot(slotA),
+            slot_b: savedSlot(slotB),
+            selected_key: selectedKey,
+            page: currentPage,
+            page_size: pageSize,
+          }}
+          onRestore={(saved) => {
+            setSlotA({ ...saved.slot_a, busy: false, error: '' })
+            setSlotB({ ...saved.slot_b, busy: false, error: '' })
+            setSelectedKey(saved.selected_key)
+            setPage(saved.page)
+            setPageSize(saved.page_size)
+            setCurrentMs(0)
+          }}
+        />
+      </div>
       <div className={styles.slots}>
         {renderSlot('A', slotA)}
         <div className={styles.vsDivider} aria-hidden="true">
@@ -426,6 +477,8 @@ export function ComparePage({ library }: { library: Library }) {
             <div className="card empty">
               No matching recordings found between {slotA.name} and {slotB.name}
               . Recordings are paired by video content hash (source_hash).
+              <UnmatchedRecords name={slotA.name} records={summary.onlyA} />
+              <UnmatchedRecords name={slotB.name} records={summary.onlyB} />
             </div>
           ) : (
             <>
@@ -448,7 +501,7 @@ export function ComparePage({ library }: { library: Library }) {
                       </tr>
                     </thead>
                     <tbody>
-                      {summary.matched.map((item) => (
+                      {visibleRecordings.map((item) => (
                         <tr
                           key={item.key}
                           className={`${styles.videoRow} ${selected?.key === item.key ? styles.videoRowActive : ''}`}
@@ -467,19 +520,58 @@ export function ComparePage({ library }: { library: Library }) {
                     </tbody>
                   </table>
                 </div>
+                <div className={styles.pagination}>
+                  <label className="check">
+                    Per page
+                    <Select
+                      aria-label="Recordings per page"
+                      value={pageSize}
+                      onValueChange={(value) => {
+                        setPageSize(Number(value) as 5 | 10 | 15 | 20)
+                        setPage(1)
+                      }}
+                    >
+                      {[5, 10, 15, 20].map((size) => (
+                        <SelectOption key={size} value={size}>
+                          {size}
+                        </SelectOption>
+                      ))}
+                    </Select>
+                  </label>
+                  <span className="small muted">
+                    {(currentPage - 1) * pageSize + 1}–
+                    {Math.min(currentPage * pageSize, summary.matched.length)}{' '}
+                    of {summary.matched.length} · Page {currentPage} of{' '}
+                    {pageCount}
+                  </span>
+                  <div className="actions">
+                    <button
+                      disabled={currentPage === 1}
+                      onClick={() => setPage(currentPage - 1)}
+                    >
+                      Previous page
+                    </button>
+                    <button
+                      disabled={currentPage === pageCount}
+                      onClick={() => setPage(currentPage + 1)}
+                    >
+                      Next page
+                    </button>
+                  </div>
+                </div>
                 {(summary.onlyA.length > 0 || summary.onlyB.length > 0) && (
                   <div className={styles.sectionBody}>
                     {summary.onlyA.length > 0 && (
-                      <div className={styles.unmatchedNote}>
-                        Only in {slotA.name}:{' '}
-                        {summary.onlyA.map((r) => r.video_id).join(', ')}
-                      </div>
+                      <UnmatchedRecords
+                        name={slotA.name}
+                        records={summary.onlyA}
+                      />
                     )}
                     {summary.onlyB.length > 0 && (
-                      <div className={styles.unmatchedNote}>
-                        Only in {slotB.name}:{' '}
-                        {summary.onlyB.map((r) => r.video_id).join(', ')}
-                      </div>
+                      <UnmatchedRecords
+                        name={slotB.name}
+                        records={summary.onlyB}
+                      />
                     )}
                   </div>
                 )}
@@ -787,5 +879,27 @@ export function ComparePage({ library }: { library: Library }) {
         </>
       )}
     </>
+  )
+}
+
+function UnmatchedRecords({
+  name,
+  records,
+}: {
+  name: string
+  records: CompareRecord[]
+}) {
+  return (
+    <details className={styles.unmatchedNote}>
+      <summary>
+        Only in {name} · {records.length} recording
+        {records.length === 1 ? '' : 's'}
+      </summary>
+      <ul>
+        {records.map((record, index) => (
+          <li key={recordKey(record) + index}>{record.video_id}</li>
+        ))}
+      </ul>
+    </details>
   )
 }
