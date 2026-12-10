@@ -219,7 +219,7 @@ export function CompareHistory({
           disabled={loading || opening || busy || history.isPending}
           onClick={startNew}
         >
-          <IconPlus size={16} /> New
+          <IconPlus size={16} /> New comparison
         </button>
         <button
           className="primary"
@@ -255,7 +255,7 @@ export function CompareHistory({
               setDeleteCurrent(true)
             }}
           >
-            <IconTrash size={16} /> Delete comparison
+            <IconTrash size={16} /> Delete
           </button>
         )}
         {(dirty || notice) && (
