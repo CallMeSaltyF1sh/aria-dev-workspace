@@ -30,7 +30,7 @@ from .storage import (
     source_path,
 )
 
-POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="media")
+POOL = ThreadPoolExecutor(max_workers=8, thread_name_prefix="media")
 CANCEL_EVENTS: dict[str, threading.Event] = {}
 LABELS_VERSION = "dressing-v2"
 PHASES = {

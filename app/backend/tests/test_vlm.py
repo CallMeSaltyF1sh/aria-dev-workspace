@@ -206,7 +206,7 @@ def test_openrouter_models_use_their_own_key_and_url(client, video, monkeypatch)
         "url": vlm.OPENROUTER_URL,
         "auth": "Bearer router",
         "reasoning": {"enabled": False},
-        "max_tokens": None,
+        "max_tokens": vlm.OPENROUTER_DEFAULT_MAX_TOKENS,
         "temperature": 0,
         "top_p": None,
     }

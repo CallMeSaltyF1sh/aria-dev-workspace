@@ -232,6 +232,7 @@ def _extract_reasoning(message):
 
 
 REASONING_MAX_TOKENS = {"low": 8192, "medium": 16384}
+OPENROUTER_DEFAULT_MAX_TOKENS = 2048
 
 
 def _reasoning_payload(reasoning):
@@ -257,6 +258,8 @@ def call(model, content, retries=3, reasoning="off"):
     reasoning_cfg, max_tokens = _reasoning_payload(reasoning)
     if route["provider"] == "openrouter":
         body["reasoning"] = reasoning_cfg
+        if max_tokens is None:
+            body["max_tokens"] = OPENROUTER_DEFAULT_MAX_TOKENS
     elif route["provider"] == "self_hosted":
         # vLLM has no effort setting: the Qwen chat template switches thinking on or off and
         # the effort only sets the token budget.
