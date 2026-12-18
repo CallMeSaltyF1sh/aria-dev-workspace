@@ -71,6 +71,124 @@ def boundary_radius_ms(step_ms):
     return max(BOUNDARY_RADIUS_MS, step_ms + 200)
 
 
+def image_cache(folder, encode_fn):
+    """Encode each (frame, width) once per run."""
+    images = {}
+
+    def image(frame, width):
+        key = (frame["file"], width)
+        if key not in images:
+            images[key] = encode_fn(folder / frame["file"], width)
+        return images[key]
+
+    return image
+
+
+def run_stage1(
+    group, by_time, settings, garment, prompt, progress, cancel_event, image, *, ask_fn, report_fn
+):
+    """Stage 1: one request over evenly spaced frames that segments the whole recording."""
+    duration_ms = group["duration_ms"]
+    step_ms = coarse_step_ms(duration_ms)
+    coarse_times = [t for t in range(0, int(duration_ms), step_ms) if t in by_time] or [0]
+    coarse_width = min(settings["width"], COARSE_MAX_WIDTH)
+    for t in coarse_times:
+        image(by_time[t], coarse_width)
+
+    progress(0, 1, "coarse")
+    content = [
+        {
+            "type": "text",
+            "text": prompts.render_coarse(
+                prompt,
+                garment=garment,
+                duration_s=duration_ms / 1000,
+                n=len(coarse_times),
+                step=step_ms / 1000,
+            ),
+        }
+    ]
+    for t in coarse_times:
+        frame = by_time[t]
+        content += [
+            {"type": "text", "text": f"t={t / 1000:.1f}s"},
+            {
+                "type": "image_url",
+                "image_url": {"url": "data:image/jpeg;base64," + image(frame, coarse_width)},
+            },
+        ]
+
+    status, value, raw, error, attempts = ask_fn(
+        settings["model"],
+        content,
+        validate_coarse,
+        "Return only the JSON object with a non-empty segments list.",
+        label=f"Stage 1 · coarse ({len(coarse_times)} frames)",
+        on_event=lambda event: report_fn(progress, 0, 1, "coarse", event),
+        reasoning=settings.get("reasoning", "off"),
+        cancel_event=cancel_event,
+    )
+    return {
+        "step_ms": step_ms,
+        "times": coarse_times,
+        "status": status,
+        "value": value,
+        "raw": raw,
+        "error": error,
+        "attempts": attempts,
+    }
+
+
+def save_stage1_failure(
+    s1, mode, asset, group, settings, garment, prompt, started, by_time, *, save_run_fn
+):
+    status = s1["status"]
+    counts = {s: int(s == status) for s in ("valid", "invalid_output", "request_failed")}
+    window = {
+        "start_ms": 0,
+        "end_ms": max(100, int(group["duration_ms"])),
+        "target_ms": 0,
+        "actual_target_ms": by_time[0]["actual_ms"],
+        "context_ms": s1["times"],
+        "label": status,
+        "status": status,
+        "reason": None,
+        "error": s1["error"],
+        "raw": s1["raw"],
+        "attempts": s1["attempts"],
+    }
+    return save_run_fn(
+        asset,
+        group,
+        mode,
+        settings,
+        garment,
+        prompt,
+        started,
+        counts,
+        "failed",
+        f"Stage 1 global segmentation failed: {s1['error']}",
+        [window],
+    )
+
+
+def merge_coarse(segments):
+    """Collapse adjacent Stage 1 segments that carry the same label."""
+    merged = []
+    for item in segments:
+        entry = {
+            "label": item["label"],
+            "start_s": float(item["start_s"]),
+            "end_s": float(item["end_s"]),
+            "reason": item["reason"].strip(),
+        }
+        if merged and merged[-1]["label"] == entry["label"]:
+            merged[-1]["end_s"] = entry["end_s"]
+        else:
+            merged.append(entry)
+    return merged
+
+
 def run_two_stage(
     asset,
     group,
@@ -93,99 +211,38 @@ def run_two_stage(
     duration_ms = group["duration_ms"]
     total_end_ms = max(100, int(duration_ms))
     max_grid_ms = max(by_time)
-    step_ms = coarse_step_ms(duration_ms)
-    coarse_times = [t for t in range(0, int(duration_ms), step_ms) if t in by_time] or [0]
-
-    images = {}
-
-    def image(frame, width):
-        key = (frame["file"], width)
-        if key not in images:
-            images[key] = encode_fn(folder / frame["file"], width)
-        return images[key]
-
-    coarse_width = min(settings["width"], COARSE_MAX_WIDTH)
-    for t in coarse_times:
-        image(by_time[t], coarse_width)
-
-    progress(0, 1, "coarse")
-    s1_content = [
-        {
-            "type": "text",
-            "text": prompts.render_coarse(
-                prompt,
-                garment=garment,
-                duration_s=duration_ms / 1000,
-                n=len(coarse_times),
-                step=step_ms / 1000,
-            ),
-        }
-    ]
-    for t in coarse_times:
-        frame = by_time[t]
-        s1_content += [
-            {"type": "text", "text": f"t={t / 1000:.1f}s"},
-            {
-                "type": "image_url",
-                "image_url": {"url": "data:image/jpeg;base64," + image(frame, coarse_width)},
-            },
-        ]
-
+    image = image_cache(folder, encode_fn)
     reasoning = settings.get("reasoning", "off")
-    s1_label = f"Stage 1 · coarse ({len(coarse_times)} frames)"
-    s1_status, s1_value, s1_raw, s1_error, s1_attempts = ask_fn(
-        settings["model"],
-        s1_content,
-        validate_coarse,
-        "Return only the JSON object with a non-empty segments list.",
-        label=s1_label,
-        on_event=lambda event: report_fn(progress, 0, 1, "coarse", event),
-        reasoning=reasoning,
-        cancel_event=cancel_event,
+    s1 = run_stage1(
+        group,
+        by_time,
+        settings,
+        garment,
+        prompt,
+        progress,
+        cancel_event,
+        image,
+        ask_fn=ask_fn,
+        report_fn=report_fn,
     )
     check_cancel_fn(cancel_event)
-    if s1_status != "valid":
-        counts = {s: int(s == s1_status) for s in ("valid", "invalid_output", "request_failed")}
-        window = {
-            "start_ms": 0,
-            "end_ms": total_end_ms,
-            "target_ms": 0,
-            "actual_target_ms": by_time[0]["actual_ms"],
-            "context_ms": coarse_times,
-            "label": s1_status,
-            "status": s1_status,
-            "reason": None,
-            "error": s1_error,
-            "raw": s1_raw,
-            "attempts": s1_attempts,
-        }
-        return save_run_fn(
+    if s1["status"] != "valid":
+        return save_stage1_failure(
+            s1,
+            "two_stage",
             asset,
             group,
-            "two_stage",
             settings,
             garment,
             prompt,
             started,
-            counts,
-            "failed",
-            f"Stage 1 global segmentation failed: {s1_error}",
-            [window],
+            by_time,
+            save_run_fn=save_run_fn,
         )
-
-    # Collapse adjacent coarse segments that carry the same label before boundary refinement.
-    coarse_segments = []
-    for item in s1_value["segments"]:
-        entry = {
-            "label": item["label"],
-            "start_s": float(item["start_s"]),
-            "end_s": float(item["end_s"]),
-            "reason": item["reason"].strip(),
-        }
-        if coarse_segments and coarse_segments[-1]["label"] == entry["label"]:
-            coarse_segments[-1]["end_s"] = entry["end_s"]
-        else:
-            coarse_segments.append(entry)
+    step_ms = s1["step_ms"]
+    coarse_times = s1["times"]
+    s1_raw, s1_attempts = s1["raw"], s1["attempts"]
+    coarse_segments = merge_coarse(s1["value"]["segments"])
 
     radius_ms = boundary_radius_ms(step_ms)
     boundaries = []

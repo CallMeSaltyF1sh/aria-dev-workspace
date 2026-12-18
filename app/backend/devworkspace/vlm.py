@@ -39,6 +39,8 @@ from .vlm_store import (
     saved_provider as saved_provider,
     summary as summary,
 )
+from .vlm_p1 import run_coarse_p1 as _run_coarse_p1
+from .vlm_tiles import run_coarse_tiles as _run_coarse_tiles
 from .vlm_two_stage import (
     BOUNDARY_RADIUS_MS as BOUNDARY_RADIUS_MS,
     COARSE_MAX_FRAMES as COARSE_MAX_FRAMES,
@@ -495,6 +497,48 @@ def run_two_stage(
     )
 
 
+def run_coarse_tiles(
+    asset, group, folder, by_time, settings, garment, prompt, progress, cancel_event=None
+):
+    return _run_coarse_tiles(
+        asset,
+        group,
+        folder,
+        by_time,
+        settings,
+        garment,
+        prompt,
+        progress,
+        cancel_event,
+        ask_fn=ask,
+        encode_fn=encode,
+        check_cancel_fn=_check_cancel,
+        report_fn=_report,
+        save_run_fn=save_run,
+    )
+
+
+def run_coarse_p1(
+    asset, group, folder, by_time, settings, garment, prompt, progress, cancel_event=None
+):
+    return _run_coarse_p1(
+        asset,
+        group,
+        folder,
+        by_time,
+        settings,
+        garment,
+        prompt,
+        progress,
+        cancel_event,
+        ask_fn=ask,
+        encode_fn=encode,
+        check_cancel_fn=_check_cancel,
+        report_fn=_report,
+        save_run_fn=save_run,
+    )
+
+
 def run(asset, settings, progress=lambda *_: None, cancel_event=None):
     _check_cancel(cancel_event)
     require_route(settings["model"])
@@ -508,6 +552,14 @@ def run(asset, settings, progress=lambda *_: None, cancel_event=None):
     by_time = {t: frame for frame in group["frames"] for t in frame["requested_times_ms"]}
     if settings.get("mode", "slide") == "two_stage":
         return run_two_stage(
+            asset, group, folder, by_time, settings, garment, prompt, progress, cancel_event
+        )
+    if settings.get("mode", "slide") == "coarse_p1":
+        return run_coarse_p1(
+            asset, group, folder, by_time, settings, garment, prompt, progress, cancel_event
+        )
+    if settings.get("mode", "slide") == "coarse_tiles":
+        return run_coarse_tiles(
             asset, group, folder, by_time, settings, garment, prompt, progress, cancel_event
         )
     cells = targets(group["duration_ms"], settings["step_ms"], settings["context_ms"])

@@ -130,6 +130,68 @@ Return only a JSON object in this format:
   "reason": "<one short sentence describing the exact visual cue at transition_s>"}}"""
 
 
+def render_tile(value, garment, duration_s, draft, w0_s, w1_s, tile_draft, n, step):
+    """Stage 2 of coarse_tiles: re-segment one part of the recording, given the Stage 1 draft."""
+    garment_text = garment_prompt(garment)
+    context = value["context"].format(garment=garment_text)
+    guidance = value["guidance"].format(garment=garment_text)
+    label_union = _label_union(_labels_for(value))
+    return f"""{context}
+
+The full recording is {duration_s:.1f} s long. A first pass over sparsely sampled frames produced this draft timeline of the whole recording (it may contain mistakes):
+{draft}
+
+Dressing phases:
+{value['phases']}
+
+Labelling guidance:
+{guidance}
+
+Now look closely at the part from t={w0_s:.1f} s to t={w1_s:.1f} s. It is shown below as {n} frames in chronological order, about every {step:g} s, each preceded by its timestamp. In the draft, this part is labelled:
+{tile_draft}
+
+Check the draft against these frames. Keep it where it matches what you see. Where the frames show otherwise, correct a label, add a phase change the draft missed, remove a phase change that does not happen, or move a boundary. Ignore momentary micro-pauses or minor grip shifts within an ongoing action.
+
+Segment this part from {w0_s:.1f} s to {w1_s:.1f} s into contiguous phases. Adjacent segments must have different labels and cover [{w0_s:.1f}, {w1_s:.1f}] without gaps.
+
+Return only a JSON object in this format:
+{{"segments": [
+  {{"label": {label_union},
+    "start_s": <number>,
+    "end_s": <number>,
+    "reason": "<one short sentence summarizing the visible action in this segment>"}}
+]}}"""
+
+
+def render_p1(value, garment, duration_s, draft, w0_s, w1_s, tile_draft, n, step):
+    """Stage 2 of coarse_p1: look for P1 (locating the mannequin) in one part of the recording."""
+    garment_text = garment_prompt(garment)
+    context = value["context"].format(garment=garment_text)
+    guidance = value["guidance"].format(garment=garment_text)
+    return f"""{context}
+
+The full recording is {duration_s:.1f} s long. A first pass over sparsely sampled frames produced this draft timeline of the whole recording (it may contain mistakes, and it may miss short phases):
+{draft}
+
+Dressing phases:
+{value['phases']}
+
+Labelling guidance:
+{guidance}
+
+Now look closely at the part from t={w0_s:.1f} s to t={w1_s:.1f} s. It is shown below as {n} frames in chronological order, about every {step:g} s, each preceded by its timestamp. In the draft, this part is labelled:
+{tile_draft}
+
+Your only task is to find every interval in this part where the wearer does P1 Locate Mannequin: reaching out or feeling around by hand to find where the mannequin stands, with an empty hand or while holding the garment. P1 can last only 2-3 s. Touching or holding a shoulder to place the garment onto it is P4, not P1. If there is no P1 in this part, return an empty list.
+
+Return only a JSON object in this format:
+{{"p1": [
+  {{"start_s": <number between {w0_s:.1f} and {w1_s:.1f}>,
+    "end_s": <number between {w0_s:.1f} and {w1_s:.1f}>,
+    "reason": "<one short sentence describing the visible search for the mannequin>"}}
+]}}"""
+
+
 def check(value, *, allow_legacy=False):
     for key in EDITABLE:
         text = value.get(key)
