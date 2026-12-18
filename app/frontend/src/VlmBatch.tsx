@@ -337,6 +337,12 @@ function NewBatch({ onClose }: { onClose: () => void }) {
               disabled={busy}
             >
               <SelectOption value="two_stage">Two-stage (0.1 s)</SelectOption>
+              <SelectOption value="coarse_p1">
+                Stage 1 + P1 search (coarse_p1)
+              </SelectOption>
+              <SelectOption value="coarse_tiles">
+                Stage 1 + tile re-segmentation (coarse_tiles)
+              </SelectOption>
               <SelectOption value="slide">Sliding window</SelectOption>
             </Select>
           </label>
@@ -633,7 +639,9 @@ export function BatchDetail({ id }: { id: string }) {
                 ? 'Two-stage (0.1 s)'
                 : value.settings.mode === 'slide'
                   ? 'Sliding window'
-                  : '—'}
+                  : value.settings.mode
+                    ? String(value.settings.mode)
+                    : '—'}
             </dd>
           </div>
           <div>

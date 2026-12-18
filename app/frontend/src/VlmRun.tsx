@@ -111,7 +111,8 @@ export function VlmPanel({
         '/assets/' + asset.id + '/vlm/preview-prompt',
         'POST',
         {
-          mode: settings.mode,
+          // The new modes share the two-stage Stage 1 prompt.
+          mode: settings.mode === 'slide' ? 'slide' : 'two_stage',
           prompt_id: settings.prompt_id || null,
           garment: settings.garment || '',
           step_ms: settings.step_ms,
@@ -248,7 +249,20 @@ export function VlmPanel({
         {setupOpen && (
           <div className="cardBody">
             <p className="small muted">
-              {settings.mode === 'two_stage' ? (
+              {settings.mode === 'coarse_p1' ? (
+                <>
+                  Stage 1 samples the full recording at ~1 fps for global phase
+                  order; Stage 2 only searches the time before the garment is
+                  placed for missed P1, at ~0.5 s per frame. A Stage 1 P0
+                  between two dressing phases takes the phase before it.
+                </>
+              ) : settings.mode === 'coarse_tiles' ? (
+                <>
+                  Stage 1 samples the full recording at ~1 fps for global phase
+                  order; Stage 2 re-segments the timeline tile by tile at ~0.5 s
+                  per frame, with the Stage 1 draft as reference.
+                </>
+              ) : settings.mode === 'two_stage' ? (
                 <>
                   Stage 1 samples the full recording at ~1 fps for global phase
                   order; Stage 2 refines each transition boundary at 0.1 s (10
@@ -278,6 +292,12 @@ export function VlmPanel({
                 >
                   <SelectOption value="two_stage">
                     Two-stage (0.1 s)
+                  </SelectOption>
+                  <SelectOption value="coarse_p1">
+                    Stage 1 + P1 search (coarse_p1)
+                  </SelectOption>
+                  <SelectOption value="coarse_tiles">
+                    Stage 1 + tile re-segmentation (coarse_tiles)
                   </SelectOption>
                   <SelectOption value="slide">Sliding window</SelectOption>
                 </Select>
@@ -546,9 +566,14 @@ export function VlmPanel({
                       {reasoningLabel(r.settings.reasoning)
                         ? ` (reasoning: ${reasoningLabel(r.settings.reasoning)})`
                         : ''}{' '}
-                      · {r.mode === 'two_stage' ? 'two-stage' : 'slide'} ·{' '}
-                      {String(r.settings.prompt_id ?? 'v1')} · {r.counts.valid}{' '}
-                      valid
+                      ·{' '}
+                      {r.mode === 'two_stage'
+                        ? 'two-stage'
+                        : r.mode === 'slide'
+                          ? 'slide'
+                          : r.mode}{' '}
+                      · {String(r.settings.prompt_id ?? 'v1')} ·{' '}
+                      {r.counts.valid} valid
                     </SelectOption>
                   ))}
                 </Select>
@@ -852,7 +877,7 @@ function RunResult({
   if (run.isPending) return <p className="empty">Loading run…</p>
   if (run.isError) return <p className="error cardBody">{run.error.message}</p>
   const value = run.data
-  const isTwoStage = value.mode === 'two_stage'
+  const isSegments = value.mode !== 'slide'
   const human = (ms: number) =>
     draft.intervals.find((i) => ms >= i.start_ms && ms < i.end_ms)?.phase ??
     null
@@ -937,9 +962,11 @@ function RunResult({
           {value.counts.valid} valid · {value.counts.invalid_output} invalid
           output · {value.counts.request_failed} failed ·{' '}
           {duration(value.seconds)} · garment {String(value.settings.garment)} ·{' '}
-          {isTwoStage
+          {value.mode === 'two_stage'
             ? 'two-stage (0.1s)'
-            : `step ${Number(value.settings.step_ms) / 1000}s · context ±${Number(value.settings.context_ms) / 1000}s`}
+            : isSegments
+              ? value.mode
+              : `step ${Number(value.settings.step_ms) / 1000}s · context ±${Number(value.settings.context_ms) / 1000}s`}
           {' · prompt '}
           {value.prompt_id ?? 'v1'} ({value.prompt_hash})
           {reasoningLabel(value.settings.reasoning)
@@ -1154,7 +1181,7 @@ function RunResult({
         <table>
           <thead>
             <tr>
-              <th>{isTwoStage ? 'Segment' : 'Target'}</th>
+              <th>{isSegments ? 'Segment' : 'Target'}</th>
               <th>Human</th>
               <th>Model</th>
               <th>Reason / error</th>
@@ -1174,16 +1201,16 @@ function RunResult({
                 }
                 onClick={(e) => {
                   if ((e.target as HTMLElement).closest('details')) return
-                  seek(isTwoStage ? w.start_ms : w.actual_target_ms)
+                  seek(isSegments ? w.start_ms : w.actual_target_ms)
                 }}
               >
                 <td className="mono">
-                  {isTwoStage
+                  {isSegments
                     ? `${time(w.start_ms, 1)}–${time(w.end_ms, 1)}`
                     : time(w.actual_target_ms, 2)}
                 </td>
                 <td>
-                  {isTwoStage
+                  {isSegments
                     ? humanSpan(w.start_ms, w.end_ms)
                     : (human(w.target_ms) ?? '—')}
                 </td>
@@ -1224,6 +1251,8 @@ function comparisonLabel(run: VlmRunSummary) {
   const setup =
     run.mode === 'two_stage'
       ? 'two-stage'
-      : `step ${Number(run.settings.step_ms) / 1000}s · ±${Number(run.settings.context_ms) / 1000}s`
+      : run.mode === 'slide'
+        ? `step ${Number(run.settings.step_ms) / 1000}s · ±${Number(run.settings.context_ms) / 1000}s`
+        : run.mode
   return `${providerName(run.provider)} · ${String(run.settings.model)} · ${setup} · ${String(run.settings.prompt_id ?? 'v1')} · ${new Date(run.created_at).toLocaleString()}`
 }

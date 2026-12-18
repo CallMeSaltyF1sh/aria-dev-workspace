@@ -1607,7 +1607,7 @@ export interface components {
        * @default slide
        * @enum {string}
        */
-      mode: 'slide' | 'two_stage'
+      mode: 'slide' | 'two_stage' | 'coarse_tiles' | 'coarse_p1'
       /**
        * Model
        * @default qwen3-vl-plus

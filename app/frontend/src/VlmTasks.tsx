@@ -13,7 +13,9 @@ import { VlmExport } from './VlmExport'
 const setup = (run: VlmRunListItem) =>
   run.mode === 'two_stage'
     ? `${String(run.settings.model)} · two-stage (0.1s)`
-    : `${String(run.settings.model)} · step ${Number(run.settings.step_ms) / 1000}s · ±${Number(run.settings.context_ms) / 1000}s`
+    : run.mode !== 'slide'
+      ? `${String(run.settings.model)} · ${run.mode}`
+      : `${String(run.settings.model)} · step ${Number(run.settings.step_ms) / 1000}s · ±${Number(run.settings.context_ms) / 1000}s`
 const answers = ({ counts }: VlmRunListItem) => {
   const total = counts.valid + counts.invalid_output + counts.request_failed
   const problems = [
