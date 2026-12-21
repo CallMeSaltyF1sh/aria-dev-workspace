@@ -7,6 +7,8 @@ How to run the VLM on your own GPU server with [vLLM](https://docs.vllm.ai) and 
 
 The pilot setup serves **Qwen/Qwen3.5-9B**. Replace the model ID throughout if you serve another model.
 
+**For the final KTH run, serve `Qwen/Qwen3.5-27B`** ([launch command](#serving-the-frozen-27b-model)) and use the frozen prompt, mode and settings in [AGENTS.md](AGENTS.md).
+
 ## 1. Server requirements
 
 | Item | Requirement |
@@ -225,6 +227,30 @@ apptainer exec --nv "$VLM_DIR/vllm-openai-aarch64.sif" vllm --version
    ```
 
    Confirm the response lists `Qwen/Qwen3.5-9B`, then send the image request in [Section 2](#2-deploy-vllm) and run one short Dev Workspace task. A reachable port or model list alone does not establish that image inference works. If the SSH tunnel opens but the request fails, check that the Slurm job and vLLM are still running, that the node name and port match, and that the login node can reach the compute-node port.
+
+### Serving the frozen 27B model
+
+The final run uses `Qwen/Qwen3.5-27B` unquantized in bf16 (about 54 GB of weights) on one 96 GB GH200. The steps above stay the same; only the serve command and the model name change:
+
+```bash
+apptainer exec --nv --bind "$VLM_DIR:$VLM_DIR" \
+  "$VLM_DIR/vllm-openai-aarch64.sif" \
+  vllm serve Qwen/Qwen3.5-27B \
+    --revision MODEL_COMMIT \
+    --dtype bfloat16 \
+    --host 0.0.0.0 --port 18000 \
+    --max-model-len 65536 --max-num-seqs 8 \
+    --limit-mm-per-prompt '{"image": 128}' \
+    --gpu-memory-utilization 0.90 \
+    --reasoning-parser qwen3 \
+    --default-chat-template-kwargs '{"enable_thinking": false}'
+```
+
+- Replace `MODEL_COMMIT` with the commit hash from the model's Hugging Face page, and record it with the vLLM version and image digest. Do not pull `latest-aarch64` again between the Dev and Test batches.
+- Set `SELF_HOSTED_MODELS=Qwen/Qwen3.5-27B` in `.env.local` and restart the launcher.
+- The workspace gives up on a request after 180 s and tries again, up to three times. A batch processes up to 8 recordings at once, so if requests time out, check the vLLM log for a long queue.
+
+This command has **not** been verified on Arrhenius yet. Test one Dev recording before starting a batch.
 
 ## 7. Troubleshooting
 
