@@ -8,6 +8,8 @@ import {
 } from '@tabler/icons-react'
 import { api, time, type Library } from './api'
 import { Select, SelectOption } from './Select'
+import { CompareReviewNotes } from './CompareReviewNotes'
+import type { ReviewNote } from './compareReviewsModel'
 import {
   compareRecordSets,
   type CompareInterval,
@@ -101,6 +103,8 @@ export function ComparePage({ library }: { library: Library }) {
   const [dragging, setDragging] = useState<'A' | 'B' | null>(null)
   const [selectedKey, setSelectedKey] = useState<string>('')
   const [currentMs, setCurrentMs] = useState(0)
+  const [reviewNotes, setReviewNotes] = useState<ReviewNote[]>([])
+  const pendingSeek = useRef<number | null>(null)
   const [restoring, setRestoring] = useState(true)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState<5 | 10 | 15 | 20>(10)
@@ -187,6 +191,17 @@ export function ComparePage({ library }: { library: Library }) {
     )
   }, [summary, selectedKey])
 
+  const reviewPairs = useMemo(
+    () =>
+      compareRecordSets(
+        slotA.records,
+        slotB.records,
+        library.assets,
+        knownPhases,
+      ).matched,
+    [slotA.records, slotB.records, library.assets, knownPhases],
+  )
+
   const pageCount = Math.max(
     1,
     Math.ceil((summary?.matched.length || 0) / pageSize),
@@ -205,6 +220,7 @@ export function ComparePage({ library }: { library: Library }) {
       ? summary.matched.findIndex((item) => item.key === selected.key)
       : -1
   const selectRecording = (item: VideoComparison) => {
+    pendingSeek.current = null
     videoRef.current?.pause()
     if (videoRef.current) videoRef.current.currentTime = 0
     setSelectedKey(item.key)
@@ -405,6 +421,8 @@ export function ComparePage({ library }: { library: Library }) {
 
   const restoreComparison = useCallback((saved: SavedComparison) => {
     videoRef.current?.pause()
+    pendingSeek.current = null
+    setReviewNotes(saved.review_notes || [])
     setSlotA({ ...saved.slot_a, busy: false, error: '' })
     setSlotB({ ...saved.slot_b, busy: false, error: '' })
     setSelectedKey(saved.selected_key)
@@ -415,6 +433,8 @@ export function ComparePage({ library }: { library: Library }) {
   const newComparison = () => {
     videoRef.current?.pause()
     setDragging(null)
+    pendingSeek.current = null
+    setReviewNotes([])
     setSlotA(emptySlot('Annotator A'))
     setSlotB(emptySlot('Annotator B'))
     setSelectedKey('')
@@ -422,6 +442,39 @@ export function ComparePage({ library }: { library: Library }) {
     setPage(1)
     setPageSize(10)
   }
+
+  const seekReview = (ms: number) => {
+    videoRef.current?.pause()
+    if (videoRef.current) videoRef.current.currentTime = ms / 1000
+    setCurrentMs(ms)
+  }
+  const openReview = (target: VideoComparison, ms: number) => {
+    videoRef.current?.pause()
+    setSlotA((prev) => ({ ...prev, selectedRecordKey: '' }))
+    setSlotB((prev) => ({ ...prev, selectedRecordKey: '' }))
+    const index = reviewPairs.findIndex((pair) => pair.key === target.key)
+    setPage(Math.floor(Math.max(0, index) / pageSize) + 1)
+    if (selected?.assetId === target.assetId && videoRef.current) {
+      videoRef.current.currentTime = ms / 1000
+      pendingSeek.current = null
+    } else pendingSeek.current = ms
+    setSelectedKey(target.key)
+    setCurrentMs(ms)
+  }
+  const renderReviewNotes = (pair: VideoComparison | null) => (
+    <CompareReviewNotes
+      pair={pair}
+      pairs={reviewPairs}
+      notes={reviewNotes}
+      onChange={setReviewNotes}
+      onSeek={seekReview}
+      onOpen={openReview}
+      nameA={slotA.name}
+      nameB={slotB.name}
+      sourceA={slotA.sourceLabel}
+      sourceB={slotB.sourceLabel}
+    />
+  )
 
   const livePhaseA = selected ? phaseAt(selected.a.intervals, currentMs) : null
   const livePhaseB = selected ? phaseAt(selected.b.intervals, currentMs) : null
@@ -439,6 +492,7 @@ export function ComparePage({ library }: { library: Library }) {
               selected_key: selectedKey,
               page: currentPage,
               page_size: pageSize,
+              review_notes: reviewNotes,
             }}
             onRestore={restoreComparison}
             onNew={newComparison}
@@ -664,6 +718,14 @@ export function ComparePage({ library }: { library: Library }) {
                         controls
                         preload="metadata"
                         playsInline
+                        onLoadedMetadata={(event) => {
+                          if (pendingSeek.current !== null) {
+                            event.currentTarget.currentTime =
+                              pendingSeek.current / 1000
+                            setCurrentMs(pendingSeek.current)
+                            pendingSeek.current = null
+                          }
+                        }}
                         onTimeUpdate={() =>
                           setCurrentMs(
                             (videoRef.current?.currentTime || 0) * 1000,
@@ -845,54 +907,7 @@ export function ComparePage({ library }: { library: Library }) {
                       ))}
                     </div>
 
-                    {selected.disagreements.length === 0 ? (
-                      <p className="small muted" style={{ margin: 0 }}>
-                        No disagreements on this recording.
-                      </p>
-                    ) : (
-                      <div className={styles.matrixWrap}>
-                        <table>
-                          <thead>
-                            <tr>
-                              <th>Start</th>
-                              <th>End</th>
-                              <th>Duration</th>
-                              <th>{slotA.name}</th>
-                              <th>{slotB.name}</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {selected.disagreements.map((span, idx) => (
-                              <tr key={idx}>
-                                <td>{time(span.start_ms)}</td>
-                                <td>{time(span.end_ms)}</td>
-                                <td>{fmtSec(span.duration_ms)}</td>
-                                <td>
-                                  <span
-                                    className={styles.phasePill}
-                                    style={{
-                                      background: phaseColor(span.phaseA),
-                                    }}
-                                  >
-                                    {span.phaseA ?? 'Unlabeled'}
-                                  </span>
-                                </td>
-                                <td>
-                                  <span
-                                    className={styles.phasePill}
-                                    style={{
-                                      background: phaseColor(span.phaseB),
-                                    }}
-                                  >
-                                    {span.phaseB ?? 'Unlabeled'}
-                                  </span>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
+                    {renderReviewNotes(selected)}
                   </div>
                 </section>
               )}
@@ -945,6 +960,11 @@ export function ComparePage({ library }: { library: Library }) {
             </>
           )}
         </>
+      )}
+      {!restoring && !selected && reviewNotes.length > 0 && (
+        <section className="card">
+          <div className="cardBody">{renderReviewNotes(null)}</div>
+        </section>
       )}
     </>
   )

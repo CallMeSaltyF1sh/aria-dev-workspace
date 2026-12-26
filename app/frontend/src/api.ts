@@ -80,8 +80,12 @@ export async function api<T>(
   return response.json()
 }
 /** Save an attachment response under its Content-Disposition name. */
-export async function downloadFile(url: string, fallbackName: string) {
-  const response = await fetch(url)
+export async function downloadFile(
+  url: string,
+  fallbackName: string,
+  init?: RequestInit,
+) {
+  const response = await fetch(url, init)
   if (!response.ok) {
     const value = await response.json()
     throw new Error(value.detail || 'Export failed.')

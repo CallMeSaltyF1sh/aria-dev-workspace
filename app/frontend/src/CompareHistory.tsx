@@ -5,6 +5,8 @@ import { api } from './api'
 import { Modal } from './components'
 import { Select, SelectOption } from './Select'
 import type { CompareRecord } from './compareModel'
+import { reviewNotesKey, type ReviewNote } from './compareReviewsModel'
+import { CompareReviewExport } from './CompareReviewExport'
 
 export interface SavedSlot {
   name: string
@@ -19,6 +21,7 @@ export interface ComparisonInput {
   selected_key: string
   page: number
   page_size: 5 | 10 | 15 | 20
+  review_notes?: ReviewNote[]
 }
 interface Summary {
   id: string
@@ -37,7 +40,9 @@ export interface SavedComparison extends ComparisonInput {
 
 // Navigation state does not change the comparison; normalize optional metadata
 // so a saved snapshot and the same imported data have the same baseline.
-function contentKey(snapshot: Pick<ComparisonInput, 'slot_a' | 'slot_b'>) {
+function contentKey(
+  snapshot: Pick<ComparisonInput, 'slot_a' | 'slot_b' | 'review_notes'>,
+) {
   const slot = (value: SavedSlot) => ({
     name: value.name,
     sourceLabel: value.sourceLabel,
@@ -58,7 +63,11 @@ function contentKey(snapshot: Pick<ComparisonInput, 'slot_a' | 'slot_b'>) {
       })),
     })),
   })
-  return JSON.stringify([slot(snapshot.slot_a), slot(snapshot.slot_b)])
+  return JSON.stringify([
+    slot(snapshot.slot_a),
+    slot(snapshot.slot_b),
+    reviewNotesKey(snapshot.review_notes || []),
+  ])
 }
 
 export function CompareHistory({
@@ -86,7 +95,10 @@ export function CompareHistory({
   const [baseline, setBaseline] = useState<string | null>(null)
   const [saveMode, setSaveMode] = useState<'current' | 'new'>('new')
   const { slot_a, slot_b } = snapshot
-  const key = useMemo(() => contentKey({ slot_a, slot_b }), [slot_a, slot_b])
+  const key = useMemo(
+    () => contentKey({ slot_a, slot_b, review_notes: snapshot.review_notes }),
+    [slot_a, slot_b, snapshot.review_notes],
+  )
   const dirty =
     baseline === null
       ? snapshot.slot_a.records.length > 0 || snapshot.slot_b.records.length > 0
@@ -246,6 +258,22 @@ export function CompareHistory({
         >
           <IconDeviceFloppy size={16} /> Save
         </button>
+        <CompareReviewExport
+          snapshot={{
+            ...snapshot,
+            name:
+              activeName || `${slot_a.name} vs ${slot_b.name}`.slice(0, 120),
+          }}
+          comparisonId={activeId}
+          disabled={
+            !snapshot.review_notes?.length ||
+            loading ||
+            opening ||
+            busy ||
+            !slot_a.records.length ||
+            !slot_b.records.length
+          }
+        />
         {activeId && (
           <button
             className="danger"

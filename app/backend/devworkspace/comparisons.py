@@ -6,6 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from .comparison_reviews import ComparisonReviewNote
 from .storage import LOCK, WORK, atomic_json, read_json
 
 FOLDER = WORK / "comparisons"
@@ -50,9 +51,12 @@ class ComparisonSnapshot(BaseModel):
     selected_key: str = ""
     page: int = Field(default=1, ge=1)
     page_size: Literal[5, 10, 15, 20] = 10
+    review_notes: list[ComparisonReviewNote] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def named(self):
+        if len({note.id for note in self.review_notes}) != len(self.review_notes):
+            raise ValueError("Review note IDs must be unique.")
         self.name = self.name.strip()
         if not self.name:
             raise ValueError("Enter a comparison name.")
@@ -118,3 +122,8 @@ def update(snapshot_id, body):
         value = previous | body.model_dump() | {"updated_at": datetime.now(UTC).isoformat()}
         atomic_json(path(snapshot_id), value)
         return summary(value)
+
+
+class ReviewExportInput(BaseModel):
+    snapshot: ComparisonSnapshot
+    comparison_id: str | None = None
