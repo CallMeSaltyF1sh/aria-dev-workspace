@@ -187,7 +187,7 @@ function DeleteBatchModal({
           {error}
         </p>
       )}
-      <div className="actions">
+      <div className="actions modalActions">
         <button type="button" onClick={onClose} disabled={busy}>
           Cancel
         </button>
@@ -542,7 +542,7 @@ function NewBatch({ onClose }: { onClose: () => void }) {
             {error}
           </p>
         )}
-        <div className="actions">
+        <div className="actions modalActions">
           <button type="button" disabled={busy} onClick={onClose}>
             Cancel
           </button>

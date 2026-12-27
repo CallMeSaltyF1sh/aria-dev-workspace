@@ -6,10 +6,12 @@ export function Modal({
   title,
   children,
   onClose,
+  className = '',
 }: {
   title: string
   children: ReactNode
   onClose: () => void
+  className?: string
 }) {
   return (
     <Dialog.Root
@@ -20,7 +22,10 @@ export function Modal({
     >
       <Dialog.Portal>
         <Dialog.Overlay className="overlay" />
-        <Dialog.Content className="modal" aria-describedby={undefined}>
+        <Dialog.Content
+          className={`modal ${className}`}
+          aria-describedby={undefined}
+        >
           <div className="cardHead">
             <Dialog.Title>{title}</Dialog.Title>
             <Dialog.Close className="iconButton" aria-label="Close">

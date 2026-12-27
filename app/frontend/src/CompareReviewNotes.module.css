@@ -1,0 +1,159 @@
+.root {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+.noteCell {
+  min-width: 180px;
+  max-width: 340px;
+}
+.comment {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  margin: 6px 0;
+  max-width: 400px;
+}
+.textarea {
+  min-height: 120px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  color: #171717;
+  font: inherit;
+  resize: vertical;
+}
+.textarea:hover {
+  border-color: #dedede;
+}
+.textarea:focus-visible {
+  outline: 2px solid #bfbfbf;
+  outline-offset: 2px;
+}
+.diffDetails {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  font-size: 12px;
+}
+.diffDetails > div {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 12px;
+}
+.diffDetails dt {
+  color: #737373;
+}
+.diffDetails dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.allNotes {
+  margin-top: 16px;
+  font-size: 12px;
+}
+.allNotes summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.diffRow {
+  cursor: pointer;
+}
+.diffRow:hover {
+  background: #f5f6fa;
+}
+.diffRow:focus-visible {
+  outline: 2px solid #6366f1;
+  outline-offset: -2px;
+}
+.diffRow.activeRow,
+.diffRow.activeRow:hover {
+  background: #eef2ff;
+}
+.activeRow td:first-child {
+  box-shadow: inset 3px 0 #6366f1;
+}
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 14px;
+}
+.pagination label {
+  white-space: nowrap;
+}
+
+.exportControl {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.phaseLabel {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+}
+.phaseSwatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  flex: 0 0 10px;
+  border: 1px solid #0002;
+  border-radius: 3px;
+}
+
+.reviewForm {
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+}
+.reviewForm > *,
+.reviewForm label {
+  min-width: 0;
+}
+.reviewForm label {
+  margin-bottom: 0;
+}
+.commentField {
+  display: grid;
+  gap: 8px;
+}
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.preset {
+  max-width: 100%;
+  white-space: normal;
+  padding: 5px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 400;
+  text-align: left;
+}
+.preset[aria-pressed='true'] {
+  background: #eef2ff;
+  border-color: #a5b4fc;
+  color: #3730a3;
+}
+
+/* Override the shared .modal width regardless of stylesheet load order. */
+.reviewModal:global(.modal) {
+  width: min(660px, calc(100vw - 32px));
+}

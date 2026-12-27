@@ -598,6 +598,11 @@
 
 .historyActions {
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .historyActions > div {
   justify-content: flex-end;
@@ -653,4 +658,19 @@
   overflow-y: auto;
   padding-left: 20px;
   overflow-wrap: anywhere;
+}
+
+.sortButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.sortButton:hover {
+  background: transparent;
+  color: #171717;
 }

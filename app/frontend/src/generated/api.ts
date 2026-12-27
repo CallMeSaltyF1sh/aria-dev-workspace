@@ -211,6 +211,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/comparisons/reviews/export': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Comparison Reviews Export */
+    post: operations['comparison_reviews_export_api_comparisons_reviews_export_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/comparisons/{snapshot_id}': {
     parameters: {
       query?: never
@@ -1082,6 +1099,61 @@ export interface components {
       /** Prompt Id */
       prompt_id?: string | null
     }
+    /** ComparisonReviewNote */
+    ComparisonReviewNote: {
+      /** Id */
+      id: string
+      /** Source Hash */
+      source_hash: string
+      /** Start Ms */
+      start_ms: number
+      /** End Ms */
+      end_ms: number
+      /** Phase A */
+      phase_a: string | null
+      /** Phase B */
+      phase_b: string | null
+      side_a: components['schemas']['ReviewSource']
+      side_b: components['schemas']['ReviewSource']
+      /**
+       * Issue Type
+       * @default other
+       * @enum {string}
+       */
+      issue_type:
+        | 'boundary_timing'
+        | 'phase_confusion'
+        | 'missed_action'
+        | 'extra_action'
+        | 'annotation_issue'
+        | 'insufficient_evidence'
+        | 'other'
+      /**
+       * Assessment
+       * @default uncertain
+       * @enum {string}
+       */
+      assessment:
+        | 'a_more_plausible'
+        | 'b_more_plausible'
+        | 'both_problematic'
+        | 'uncertain'
+        | 'ignorable'
+      /**
+       * Comment
+       * @default
+       */
+      comment: string
+      /**
+       * Reviewer
+       * @default
+       */
+      reviewer: string
+      /** Created At */
+      created_at: string
+      /** Updated At */
+      updated_at: string
+    }
     /** ComparisonSlot */
     ComparisonSlot: {
       /** Name */
@@ -1118,6 +1190,8 @@ export interface components {
        * @enum {integer}
        */
       page_size: 5 | 10 | 15 | 20
+      /** Review Notes */
+      review_notes?: components['schemas']['ComparisonReviewNote'][]
     }
     /** DeleteInput */
     DeleteInput: {
@@ -1496,6 +1570,31 @@ export interface components {
       phases: string
       /** Guidance */
       guidance: string
+    }
+    /** ReviewExportInput */
+    ReviewExportInput: {
+      snapshot: components['schemas']['ComparisonSnapshot']
+      /** Comparison Id */
+      comparison_id?: string | null
+    }
+    /** ReviewSource */
+    ReviewSource: {
+      /** Name */
+      name: string
+      /** Source Label */
+      source_label: string
+      /** Video Id */
+      video_id: string
+      /** Source Kind */
+      source_kind?: ('human' | 'vlm') | null
+      /** Run Id */
+      run_id?: string | null
+      /** Model */
+      model?: string | null
+      /** Prompt Id */
+      prompt_id?: string | null
+      /** Labels Version */
+      labels_version: string
     }
     /** StudyInput */
     StudyInput: {
@@ -2371,6 +2470,41 @@ export interface operations {
     requestBody: {
       content: {
         'application/json': components['schemas']['ComparisonSnapshot']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  comparison_reviews_export_api_comparisons_reviews_export_post: {
+    parameters: {
+      query: {
+        format: 'json' | 'csv'
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReviewExportInput']
       }
     }
     responses: {

@@ -206,7 +206,7 @@ export function AnnotationExport({
                 {assetId && !counts.recording_count && (
                   <p>No saved annotations with labeled segments.</p>
                 )}
-                <div className="actions">
+                <div className="actions modalActions">
                   <button
                     disabled={busy || !counts.recording_count}
                     onClick={() => void download('csv')}

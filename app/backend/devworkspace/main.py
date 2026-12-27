@@ -21,6 +21,7 @@ from . import (
     frame_sets,
     annotation_exports,
     comparisons,
+    comparison_reviews,
     annotation_imports,
     prompts,
     vlm,
@@ -242,6 +243,16 @@ def comparison_list():
 @app.post("/api/comparisons")
 def comparison_create(body: comparisons.ComparisonSnapshot):
     return comparisons.create(body)
+
+
+@app.post("/api/comparisons/reviews/export")
+def comparison_reviews_export(body: comparisons.ReviewExportInput, format: Literal["json", "csv"]):
+    content, name = comparison_reviews.export(body.snapshot.model_dump(), format, body.comparison_id)
+    return Response(
+        content,
+        media_type="application/json" if format == "json" else "text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"},
+    )
 
 
 @app.get("/api/comparisons/{snapshot_id}")
