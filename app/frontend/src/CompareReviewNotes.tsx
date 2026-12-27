@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { IconNote, IconTrash } from '@tabler/icons-react'
 import { Modal } from './components'
 import { Select, SelectOption } from './Select'
-import { time } from './api'
+import { time, type Library } from './api'
 import type { VideoComparison, DisagreementSpan } from './compareModel'
 import {
   ISSUE_TYPES,
@@ -14,8 +14,21 @@ import {
 } from './compareReviewsModel'
 import styles from './CompareReviewNotes.module.css'
 
+const COMMENT_PRESETS = [
+  'Negligible boundary difference',
+  'Ambiguous onset definition for Position Garment',
+  'No contact with the garment',
+  'Hand movements are not visible',
+  'Adjust Garment during Fasten Garment',
+  'The garment is already on the mannequin and is being adjusted',
+  'Ambiguous boundary between Position Garment and Adjust Garment',
+] as const
+
 export function CompareReviewNotes({
   pair,
+  currentMs,
+  exportControl,
+  phases,
   pairs,
   notes,
   onChange,
@@ -27,6 +40,9 @@ export function CompareReviewNotes({
   sourceB,
 }: {
   pair: VideoComparison | null
+  currentMs: number
+  exportControl: ReactNode
+  phases: Library['phases']
   pairs: VideoComparison[]
   notes: ReviewNote[]
   onChange: (notes: ReviewNote[]) => void
@@ -37,6 +53,46 @@ export function CompareReviewNotes({
   sourceA: string
   sourceB: string
 }) {
+  const phaseLabel = (phase: string | null) => (
+    <span className={styles.phaseLabel}>
+      <span
+        className={styles.phaseSwatch}
+        style={{ background: (phase && phases[phase]?.color) || '#f4f4f5' }}
+        aria-hidden="true"
+      />
+      <span>
+        {phase ? (
+          <>
+            <strong>{phase}</strong>
+            {phases[phase]?.name ? ` ${phases[phase].name}` : ''}
+          </>
+        ) : (
+          'Unlabeled'
+        )}
+      </span>
+    </span>
+  )
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(5)
+  const activeIndex =
+    pair?.disagreements.findIndex(
+      (span) => currentMs >= span.start_ms && currentMs < span.end_ms,
+    ) ?? -1
+  const pairKey = pair?.key
+  const pageCount = Math.max(
+    1,
+    Math.ceil((pair?.disagreements.length ?? 0) / pageSize),
+  )
+  const currentPage = Math.min(page, pageCount)
+  const offset = (currentPage - 1) * pageSize
+
+  // Reconcile on every position update, including seeks within the same diff.
+  useEffect(() => {
+    setPage(1)
+  }, [pairKey])
+  useEffect(() => {
+    if (activeIndex >= 0) setPage(Math.floor(activeIndex / pageSize) + 1)
+  }, [activeIndex, currentMs, pageSize, pairKey])
   const [editing, setEditing] = useState<ReviewNote | null>(null)
   const [deleting, setDeleting] = useState<ReviewNote | null>(null)
   const add = (span: DisagreementSpan) => {
@@ -51,8 +107,8 @@ export function CompareReviewNotes({
       phase_b: span.phaseB,
       side_a: reviewSource(pair.a, nameA, sourceA),
       side_b: reviewSource(pair.b, nameB, sourceB),
-      issue_type: 'other',
-      assessment: 'uncertain',
+      issue_type: 'boundary_timing',
+      assessment: 'ignorable',
       comment: '',
       reviewer: '',
       created_at: at,
@@ -67,63 +123,118 @@ export function CompareReviewNotes({
           Notes are saved with the comparison using Save. Original labels are
           not changed.
         </span>
+        <div className={styles.exportControl}>{exportControl}</div>
       </div>
       {pair &&
         (!pair.disagreements.length ? (
           <p className="small muted">No disagreements on this recording.</p>
         ) : (
-          <div className="tableScroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Start</th>
-                  <th>End</th>
-                  <th>{nameA}</th>
-                  <th>{nameB}</th>
-                  <th>Review note</th>
-                </tr>
-              </thead>
-              <tbody>
-                {pair.disagreements.map((span, index) => {
-                  const note = notes.find((n) => sameDiff(n, pair, span))
-                  return (
-                    <tr key={index}>
-                      <td>
-                        <button
-                          className="textButton mono small"
-                          title="Jump to diff start"
+          <div>
+            <div className="tableScroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Start</th>
+                    <th>End</th>
+                    <th>{nameA}</th>
+                    <th>{nameB}</th>
+                    <th>Review note</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pair.disagreements
+                    .slice(offset, offset + pageSize)
+                    .map((span, index) => {
+                      const note = notes.find((n) => sameDiff(n, pair, span))
+                      return (
+                        <tr
+                          key={span.start_ms}
+                          className={`${styles.diffRow} ${index + offset === activeIndex ? styles.activeRow : ''}`}
+                          tabIndex={0}
+                          title={`Jump to diff at ${time(span.start_ms)}`}
                           onClick={() => onSeek(span.start_ms)}
-                        >
-                          {time(span.start_ms)}
-                        </button>
-                      </td>
-                      <td className="mono small">{time(span.end_ms)}</td>
-                      <td>{span.phaseA ?? 'Unlabeled'}</td>
-                      <td>{span.phaseB ?? 'Unlabeled'}</td>
-                      <td className={styles.noteCell}>
-                        {note && (
-                          <>
-                            <div className="small muted">
-                              {ISSUE_TYPES[note.issue_type]} ·{' '}
-                              {ASSESSMENTS[note.assessment]}
-                            </div>
-                            <p className={styles.comment}>{note.comment}</p>
-                          </>
-                        )}
-                        <button
-                          onClick={() =>
-                            note ? setEditing({ ...note }) : add(span)
+                          onKeyDown={(event) => {
+                            if (event.target !== event.currentTarget) return
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault()
+                              onSeek(span.start_ms)
+                            }
+                          }}
+                          aria-current={
+                            index + offset === activeIndex ? 'true' : undefined
                           }
                         >
-                          <IconNote size={14} />
-                          {note ? 'Edit note' : 'Add note'}
-                        </button>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+                          <td className="mono small">{time(span.start_ms)}</td>
+                          <td className="mono small">{time(span.end_ms)}</td>
+                          <td>{phaseLabel(span.phaseA)}</td>
+                          <td>{phaseLabel(span.phaseB)}</td>
+                          <td className={styles.noteCell}>
+                            {note && (
+                              <>
+                                <div className="small muted">
+                                  {ISSUE_TYPES[note.issue_type]} ·{' '}
+                                  {ASSESSMENTS[note.assessment]}
+                                </div>
+                                <p className={styles.comment}>
+                                  {note.comment || '-'}
+                                </p>
+                              </>
+                            )}
+                            <button
+                              onClick={(event) => {
+                                event.stopPropagation()
+                                if (note) setEditing({ ...note })
+                                else add(span)
+                              }}
+                            >
+                              <IconNote size={14} />
+                              {note ? 'Edit note' : 'Add note'}
+                            </button>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                </tbody>
+              </table>
+            </div>
+            <div className={styles.pagination}>
+              <label className="check">
+                Per page
+                <Select
+                  aria-label="Diffs per page"
+                  value={pageSize}
+                  onValueChange={(value) => {
+                    setPageSize(Number(value))
+                    setPage(1)
+                  }}
+                >
+                  {[5, 10, 15, 20].map((size) => (
+                    <SelectOption key={size} value={size}>
+                      {size}
+                    </SelectOption>
+                  ))}
+                </Select>
+              </label>
+              <span className="small muted" aria-live="polite">
+                {offset + 1}–
+                {Math.min(offset + pageSize, pair.disagreements.length)} of{' '}
+                {pair.disagreements.length} · Page {currentPage} of {pageCount}
+              </span>
+              <div className="actions">
+                <button
+                  disabled={currentPage === 1}
+                  onClick={() => setPage(currentPage - 1)}
+                >
+                  Previous page
+                </button>
+                <button
+                  disabled={currentPage === pageCount}
+                  onClick={() => setPage(currentPage + 1)}
+                >
+                  Next page
+                </button>
+              </div>
+            </div>
           </div>
         ))}
       {!!notes.length && (
@@ -158,7 +269,7 @@ export function CompareReviewNotes({
                           {target ? 'current' : 'stale'}
                         </span>
                       </td>
-                      <td className={styles.comment}>{note.comment}</td>
+                      <td className={styles.comment}>{note.comment || '-'}</td>
                       <td>
                         <div className="actions">
                           <button
@@ -190,9 +301,13 @@ export function CompareReviewNotes({
         </details>
       )}
       {editing && (
-        <Modal title="Review diff" onClose={() => setEditing(null)}>
+        <Modal
+          title="Review diff"
+          className={styles.reviewModal}
+          onClose={() => setEditing(null)}
+        >
           <form
-            className="stack"
+            className={styles.reviewForm}
             onSubmit={(e) => {
               e.preventDefault()
               const saved = {
@@ -220,11 +335,26 @@ export function CompareReviewNotes({
               setEditing(null)
             }}
           >
-            <p className="small mono">
-              {time(editing.start_ms)}–{time(editing.end_ms)} · A:{' '}
-              {editing.phase_a ?? 'Unlabeled'} · B:{' '}
-              {editing.phase_b ?? 'Unlabeled'}
-            </p>
+            <dl className={styles.diffDetails}>
+              <div>
+                <dt>Time range</dt>
+                <dd className="mono">
+                  {time(editing.start_ms)}–{time(editing.end_ms)}
+                </dd>
+              </div>
+              <div>
+                <dt>Source A · phase</dt>
+                <dd>
+                  {editing.side_a.name} · {phaseLabel(editing.phase_a)}
+                </dd>
+              </div>
+              <div>
+                <dt>Source B · phase</dt>
+                <dd>
+                  {editing.side_b.name} · {phaseLabel(editing.phase_b)}
+                </dd>
+              </div>
+            </dl>
             <label>
               Issue type
               <Select
@@ -263,23 +393,52 @@ export function CompareReviewNotes({
                 ))}
               </Select>
             </label>
-            <p className="small muted">
-              A/B refers to the two sources shown above. This is a review
-              opinion, not a change to the annotations.
-            </p>
-            <label>
-              Comment
-              <textarea
-                className={styles.textarea}
-                value={editing.comment}
-                maxLength={8000}
-                required
-                autoFocus
-                onChange={(e) =>
-                  setEditing({ ...editing, comment: e.target.value })
-                }
-              />
-            </label>
+            <div className={styles.commentField}>
+              <label>
+                Comment (optional)
+                <textarea
+                  className={styles.textarea}
+                  value={editing.comment}
+                  maxLength={8000}
+                  autoFocus
+                  onChange={(e) =>
+                    setEditing({ ...editing, comment: e.target.value })
+                  }
+                />
+              </label>
+              <div
+                className={styles.presets}
+                role="group"
+                aria-label="Comment presets"
+              >
+                {COMMENT_PRESETS.map((preset) => {
+                  const parts = editing.comment
+                    .split(',')
+                    .map((part) => part.trim())
+                    .filter(Boolean)
+                  const selected = parts.includes(preset)
+                  const nextComment = (
+                    selected
+                      ? parts.filter((part) => part !== preset)
+                      : [...parts, preset]
+                  ).join(', ')
+                  return (
+                    <button
+                      type="button"
+                      key={preset}
+                      className={styles.preset}
+                      aria-pressed={selected}
+                      disabled={nextComment.length > 8000}
+                      onClick={() =>
+                        setEditing({ ...editing, comment: nextComment })
+                      }
+                    >
+                      {preset}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
             <label>
               Reviewer (optional)
               <input
@@ -290,17 +449,12 @@ export function CompareReviewNotes({
                 }
               />
             </label>
-            <div className="actions">
+            <div className="actions modalActions">
               <button type="button" onClick={() => setEditing(null)}>
                 Cancel
               </button>
-              <button className="primary" disabled={!editing.comment.trim()}>
-                Apply note
-              </button>
+              <button className="primary">Apply note</button>
             </div>
-            <p className="small muted">
-              Use Save in the page header to keep this note locally.
-            </p>
           </form>
         </Modal>
       )}
@@ -310,7 +464,7 @@ export function CompareReviewNotes({
             Remove the note at {time(deleting.start_ms)}–{time(deleting.end_ms)}
             ?
           </p>
-          <div className="actions">
+          <div className="actions modalActions">
             <button onClick={() => setDeleting(null)}>Cancel</button>
             <button
               className="danger"

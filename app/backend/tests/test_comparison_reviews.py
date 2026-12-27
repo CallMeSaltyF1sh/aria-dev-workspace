@@ -126,7 +126,7 @@ def test_invalid_notes_rejected_without_overwriting_saved_snapshot(client):
     created = client.post("/api/comparisons", json=body).json()
     url = "/api/comparisons/" + created["id"]
     for key, invalid in [
-        ("comment", "  "),
+        ("comment", "x" * 8001),
         ("end_ms", 0),
         ("issue_type", "bad"),
         ("assessment", "bad"),
@@ -148,3 +148,30 @@ def test_invalid_notes_rejected_without_overwriting_saved_snapshot(client):
         ).status_code
         == 400
     )
+
+
+@pytest.mark.parametrize("comment", [None, "", "  "])
+def test_ignorable_assessment_with_optional_comment_roundtrips(client, comment):
+    body = snapshot()
+    note = body["review_notes"][0]
+    note["assessment"] = "ignorable"
+    if comment is None:
+        note.pop("comment")
+    else:
+        note["comment"] = comment
+    response = client.post("/api/comparisons", json=body)
+    assert response.status_code == 200
+    saved = client.get("/api/comparisons/" + response.json()["id"]).json()
+    assert saved["review_notes"][0]["comment"] == ""
+    assert saved["review_notes"][0]["assessment"] == "ignorable"
+    for fmt in ("json", "csv"):
+        result = client.post(
+            "/api/comparisons/reviews/export?format=" + fmt, json={"snapshot": body}
+        )
+        assert result.status_code == 200
+        if fmt == "json":
+            value = result.json()["notes"][0]
+        else:
+            value = next(csv.DictReader(io.StringIO(result.content.decode("utf-8-sig"))))
+        assert value["comment"] == ""
+        assert value["assessment"] == "ignorable"

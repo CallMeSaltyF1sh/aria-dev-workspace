@@ -4,10 +4,12 @@ Review notes are human observations about disagreements. They never update the s
 
 ## Workflow and local storage
 
-1. In a recording's **Diff review** table, click a start time to seek the video, then **Add note**.
-2. Choose an issue type and assessment, write a comment, optionally enter a reviewer, and click **Apply note**.
+1. In a recording's **Diff review** table, click a row to seek to its start, then **Add note**.
+2. Choose an issue type and assessment, optionally write a comment and enter a reviewer, and click **Apply note**.
 3. Use the page header **Save** to update the current comparison or save a new one. Notes participate in unsaved-change detection and are stored inside `review_notes` in `workspace/comparisons/<comparison_id>.json`. This directory is private and ignored by Git.
-4. **Export notes** downloads the current comparison's notes across all recordings, including unsaved edits and stale anchors. Exporting does not save the comparison. JSON/CSV are review exports; they are not annotation files for the annotation importer.
+The **Save** button beside Diff review export updates only the current video's review notes in the existing comparison snapshot. The saved snapshot must already contain both source references for this video; otherwise save the overall comparison first. Other videos' staged notes stay unsaved.
+
+4. The page header **Export notes** downloads notes across all recordings. The **Diff review** header's **Export notes** downloads only the current video's notes, matched by content hash, A/B filenames and run IDs, with a filename `<video-basename>-compare_notes.json` or `.csv`. Both include unsaved edits and stale anchors within their scope. Exporting does not save the comparison. JSON/CSV are review exports; they are not annotation files for the annotation importer.
 
 Older saved comparisons without `review_notes` open with an empty list. **New comparison** starts with no notes. **All review notes** supports inspecting, editing, deleting, and jumping to notes across recordings. One editable note is shown per diff interval in the UI.
 
@@ -20,7 +22,7 @@ A note captures video content hash, A/B filenames and run IDs, exact start/end t
 - `current`: both source references still exist and the exact disagreement interval/phases remain present.
 - `stale`: a referenced source, run, boundary, or phase changed. The note is preserved with its original provenance. Do not mix stale notes into counts for the current inputs without reviewing them.
 
-The selected recording and page do not restrict the export. An unreviewed disagreement has no exported note; note counts are **not** the total number of disagreements or an error-rate denominator.
+The selected recording restricts only the Diff review export; table pagination never restricts either export. An unreviewed disagreement has no exported note; note counts are **not** the total number of disagreements or an error-rate denominator.
 
 ## JSON
 
@@ -51,8 +53,8 @@ Each note contains:
 | `phase_a`, `phase_b` | Source phases; `null` means unlabeled |
 | `side_a`, `side_b` | Provenance objects described below |
 | `issue_type` | Stable category code |
-| `assessment` | Reviewer's assessment code, not a ground-truth label |
-| `comment` | Required free text; Unicode and newlines preserved |
+| `assessment` | Reviewer's assessment code, not a ground-truth label; `ignorable` means the diff can be ignored |
+| `comment` | Optional free text; omitted or blank input exports as an empty string; Unicode and newlines preserved |
 | `reviewer` | Optional manually entered identity, empty string if unspecified |
 | `created_at`, `updated_at` | ISO 8601 timestamps with timezone |
 | `anchor_status` | `current` or `stale` |

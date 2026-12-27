@@ -1138,7 +1138,11 @@ export interface components {
         | 'b_more_plausible'
         | 'both_problematic'
         | 'uncertain'
-      /** Comment */
+        | 'ignorable'
+      /**
+       * Comment
+       * @default
+       */
       comment: string
       /**
        * Reviewer

@@ -1,15 +1,22 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   IconArrowLeft,
   IconArrowRight,
+  IconArrowUp,
+  IconArrowDown,
+  IconArrowsSort,
   IconDatabase,
+  IconDeviceFloppy,
   IconUpload,
   IconX,
 } from '@tabler/icons-react'
 import { api, time, type Library } from './api'
+import { useQueryClient } from '@tanstack/react-query'
+import { Modal } from './components'
 import { Select, SelectOption } from './Select'
 import { CompareReviewNotes } from './CompareReviewNotes'
-import type { ReviewNote } from './compareReviewsModel'
+import { CompareReviewExport } from './CompareReviewExport'
+import { reviewNotesKey, type ReviewNote } from './compareReviewsModel'
 import {
   compareRecordSets,
   type CompareInterval,
@@ -22,6 +29,17 @@ import {
   type SavedComparison,
   type SavedSlot,
 } from './CompareHistory'
+
+type AgreementSort = 'default' | 'ascending' | 'descending'
+
+function sortByAgreement(records: VideoComparison[], order: AgreementSort) {
+  if (order === 'default') return records
+  return [...records].sort((a, b) => {
+    if (a.agreement === null) return b.agreement === null ? 0 : 1
+    if (b.agreement === null) return -1
+    return (a.agreement - b.agreement) * (order === 'ascending' ? 1 : -1)
+  })
+}
 
 interface SlotState {
   name: string
@@ -104,9 +122,20 @@ export function ComparePage({ library }: { library: Library }) {
   const [selectedKey, setSelectedKey] = useState<string>('')
   const [currentMs, setCurrentMs] = useState(0)
   const [reviewNotes, setReviewNotes] = useState<ReviewNote[]>([])
+  const [activeComparison, setActiveComparison] = useState({ id: '', name: '' })
+  const [savedReviewNotes, setSavedReviewNotes] = useState<{
+    id: string
+    notes: ReviewNote[]
+  }>({ id: '', notes: [] })
+  const [inlineSaving, setInlineSaving] = useState(false)
+  const [inlineMessage, setInlineMessage] = useState('')
+  const [externallySaved, setExternallySaved] =
+    useState<SavedComparison | null>(null)
+  const client = useQueryClient()
   const pendingSeek = useRef<number | null>(null)
   const [restoring, setRestoring] = useState(true)
   const [page, setPage] = useState(1)
+  const [agreementSort, setAgreementSort] = useState<AgreementSort>('default')
   const [pageSize, setPageSize] = useState<5 | 10 | 15 | 20>(10)
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const inputARef = useRef<HTMLInputElement | null>(null)
@@ -183,13 +212,49 @@ export function ComparePage({ library }: { library: Library }) {
     return compareRecordSets(recordsA, recordsB, library.assets, knownPhases)
   }, [recordsA, recordsB, library.assets, knownPhases])
 
+  const sortedRecordings = useMemo(
+    () => sortByAgreement(summary?.matched || [], agreementSort),
+    [summary, agreementSort],
+  )
+
   const selected: VideoComparison | null = useMemo(() => {
     if (!summary || !summary.matched.length) return null
     return (
-      summary.matched.find((item) => item.key === selectedKey) ||
-      summary.matched[0]
+      sortedRecordings.find((item) => item.key === selectedKey) ||
+      sortedRecordings[0]
     )
-  }, [summary, selectedKey])
+  }, [summary, selectedKey, sortedRecordings])
+
+  // Native timeupdate can skip short diffs; track each rendered playback frame.
+  const selectedAssetId = selected?.assetId
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+    let frame = 0
+    const sync = () => setCurrentMs(video.currentTime * 1000)
+    const tick = () => {
+      sync()
+      if (!video.paused && !video.ended) frame = requestAnimationFrame(tick)
+    }
+    const start = () => {
+      cancelAnimationFrame(frame)
+      tick()
+    }
+    const stop = () => {
+      cancelAnimationFrame(frame)
+      sync()
+    }
+    video.addEventListener('play', start)
+    video.addEventListener('pause', stop)
+    video.addEventListener('ended', stop)
+    if (!video.paused) start()
+    return () => {
+      cancelAnimationFrame(frame)
+      video.removeEventListener('play', start)
+      video.removeEventListener('pause', stop)
+      video.removeEventListener('ended', stop)
+    }
+  }, [selectedAssetId, restoring])
 
   const reviewPairs = useMemo(
     () =>
@@ -207,17 +272,16 @@ export function ComparePage({ library }: { library: Library }) {
     Math.ceil((summary?.matched.length || 0) / pageSize),
   )
   const currentPage = Math.min(page, pageCount)
-  const visibleRecordings =
-    summary?.matched.slice(
-      (currentPage - 1) * pageSize,
-      currentPage * pageSize,
-    ) || []
+  const visibleRecordings = sortedRecordings.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize,
+  )
   const savedA = useMemo(() => savedSlot(slotA), [slotA])
   const savedB = useMemo(() => savedSlot(slotB), [slotB])
 
   const selectedIndex =
     selected && summary
-      ? summary.matched.findIndex((item) => item.key === selected.key)
+      ? sortedRecordings.findIndex((item) => item.key === selected.key)
       : -1
   const selectRecording = (item: VideoComparison) => {
     pendingSeek.current = null
@@ -228,7 +292,7 @@ export function ComparePage({ library }: { library: Library }) {
   }
   const moveRecording = (offset: number) => {
     const index = selectedIndex + offset
-    const item = summary?.matched[index]
+    const item = sortedRecordings[index]
     if (!item) return
     selectRecording(item)
     setPage(Math.floor(index / pageSize) + 1)
@@ -422,7 +486,9 @@ export function ComparePage({ library }: { library: Library }) {
   const restoreComparison = useCallback((saved: SavedComparison) => {
     videoRef.current?.pause()
     pendingSeek.current = null
+    setAgreementSort('default')
     setReviewNotes(saved.review_notes || [])
+    setSavedReviewNotes({ id: saved.id, notes: saved.review_notes || [] })
     setSlotA({ ...saved.slot_a, busy: false, error: '' })
     setSlotB({ ...saved.slot_b, busy: false, error: '' })
     setSelectedKey(saved.selected_key)
@@ -434,7 +500,9 @@ export function ComparePage({ library }: { library: Library }) {
     videoRef.current?.pause()
     setDragging(null)
     pendingSeek.current = null
+    setAgreementSort('default')
     setReviewNotes([])
+    setSavedReviewNotes({ id: '', notes: [] })
     setSlotA(emptySlot('Annotator A'))
     setSlotB(emptySlot('Annotator B'))
     setSelectedKey('')
@@ -452,7 +520,9 @@ export function ComparePage({ library }: { library: Library }) {
     videoRef.current?.pause()
     setSlotA((prev) => ({ ...prev, selectedRecordKey: '' }))
     setSlotB((prev) => ({ ...prev, selectedRecordKey: '' }))
-    const index = reviewPairs.findIndex((pair) => pair.key === target.key)
+    const index = sortByAgreement(reviewPairs, agreementSort).findIndex(
+      (pair) => pair.key === target.key,
+    )
     setPage(Math.floor(Math.max(0, index) / pageSize) + 1)
     if (selected?.assetId === target.assetId && videoRef.current) {
       videoRef.current.currentTime = ms / 1000
@@ -461,9 +531,146 @@ export function ComparePage({ library }: { library: Library }) {
     setSelectedKey(target.key)
     setCurrentMs(ms)
   }
+  const noteForPair = (note: ReviewNote, pair: VideoComparison) =>
+    note.source_hash === pair.source_hash &&
+    note.side_a.video_id === pair.a.video_id &&
+    note.side_b.video_id === pair.b.video_id &&
+    (note.side_a.run_id ?? null) === (pair.a.run_id ?? null) &&
+    (note.side_b.run_id ?? null) === (pair.b.run_id ?? null)
+
+  const videoNotesDirty = (pair: VideoComparison | null) =>
+    !!pair &&
+    reviewNotesKey(reviewNotes.filter((note) => noteForPair(note, pair))) !==
+      reviewNotesKey(
+        (savedReviewNotes.id === activeComparison.id
+          ? savedReviewNotes.notes
+          : []
+        ).filter((note) => noteForPair(note, pair)),
+      )
+
+  const saveVideoNotes = async (pair: VideoComparison) => {
+    if (inlineSaving || !videoNotesDirty(pair)) return
+    const needsRecord =
+      'Save the overall comparison record first. It must include the current video.'
+    if (!activeComparison.id) {
+      setInlineMessage(needsRecord)
+      return
+    }
+    setInlineSaving(true)
+    try {
+      let saved: SavedComparison
+      try {
+        saved = await api<SavedComparison>(
+          '/comparisons/' + activeComparison.id,
+        )
+      } catch {
+        setInlineMessage(needsRecord)
+        return
+      }
+      const includes = (records: CompareRecord[], target: CompareRecord) =>
+        records.some(
+          (record) =>
+            record.source_hash === target.source_hash &&
+            record.video_id === target.video_id &&
+            (record.run_id ?? null) === (target.run_id ?? null),
+        )
+      if (
+        !includes(saved.slot_a.records, pair.a) ||
+        !includes(saved.slot_b.records, pair.b)
+      ) {
+        setInlineMessage(needsRecord)
+        return
+      }
+      const payload = {
+        name: saved.name,
+        slot_a: saved.slot_a,
+        slot_b: saved.slot_b,
+        selected_key: saved.selected_key,
+        page: saved.page,
+        page_size: saved.page_size,
+        review_notes: [
+          ...(saved.review_notes || []).filter(
+            (note) => !noteForPair(note, pair),
+          ),
+          ...reviewNotes.filter((note) => noteForPair(note, pair)),
+        ],
+      }
+      await api('/comparisons/' + saved.id, 'PUT', payload)
+      setSavedReviewNotes({ id: saved.id, notes: payload.review_notes })
+      setExternallySaved({
+        ...payload,
+        id: saved.id,
+        created_at: saved.created_at,
+      })
+      await client.invalidateQueries({ queryKey: ['comparisons'] })
+    } catch (error) {
+      setInlineMessage((error as Error).message)
+    } finally {
+      setInlineSaving(false)
+    }
+  }
+
+  const reviewExport = (pair?: VideoComparison | null) => {
+    const notes =
+      pair === undefined
+        ? reviewNotes
+        : reviewNotes.filter(
+            (note) =>
+              pair &&
+              note.source_hash === pair.source_hash &&
+              note.side_a.video_id === pair.a.video_id &&
+              note.side_b.video_id === pair.b.video_id &&
+              (note.side_a.run_id ?? null) === (pair.a.run_id ?? null) &&
+              (note.side_b.run_id ?? null) === (pair.b.run_id ?? null),
+          )
+    const videoName = pair?.a.video_id
+      .split(/[/\\]/)
+      .pop()
+      ?.replace(/\.[^.]+$/, '')
+    return (
+      <CompareReviewExport
+        snapshot={{
+          name:
+            activeComparison.name ||
+            `${slotA.name} vs ${slotB.name}`.slice(0, 120),
+          slot_a: savedA,
+          slot_b: savedB,
+          selected_key: selectedKey,
+          page: currentPage,
+          page_size: pageSize,
+          review_notes: notes,
+        }}
+        comparisonId={activeComparison.id}
+        disabled={!notes.length}
+        scope={pair === undefined ? 'all' : 'recording'}
+        filenameBase={
+          videoName
+            ? `${Array.from(videoName, (char) => (char.charCodeAt(0) < 32 || /[<>:"/\\|?*]/.test(char) ? '_' : char)).join('')}-compare_notes`
+            : undefined
+        }
+      />
+    )
+  }
   const renderReviewNotes = (pair: VideoComparison | null) => (
     <CompareReviewNotes
       pair={pair}
+      currentMs={currentMs}
+      phases={library.phases}
+      exportControl={
+        <>
+          {reviewExport(pair)}
+          <button
+            className="primary"
+            disabled={!videoNotesDirty(pair) || inlineSaving || restoring}
+            onClick={() => {
+              if (pair) void saveVideoNotes(pair)
+            }}
+          >
+            <IconDeviceFloppy size={15} />
+            {inlineSaving ? 'Saving…' : 'Save'}
+          </button>
+        </>
+      }
       pairs={reviewPairs}
       notes={reviewNotes}
       onChange={setReviewNotes}
@@ -481,6 +688,14 @@ export function ComparePage({ library }: { library: Library }) {
 
   return (
     <>
+      {inlineMessage && (
+        <Modal title="Save notes" onClose={() => setInlineMessage('')}>
+          <p>{inlineMessage}</p>
+          <div className="actions modalActions">
+            <button onClick={() => setInlineMessage('')}>Close</button>
+          </div>
+        </Modal>
+      )}
       <div className={styles.header}>
         <h1>Compare</h1>
         <div className={styles.historyActions}>
@@ -497,6 +712,10 @@ export function ComparePage({ library }: { library: Library }) {
             onRestore={restoreComparison}
             onNew={newComparison}
             onLoadingChange={setRestoring}
+            onActiveChange={setActiveComparison}
+            externallySaved={externallySaved}
+            onSavedNotes={setSavedReviewNotes}
+            exportControl={reviewExport()}
           />
         </div>
         <p className="small muted" style={{ margin: 0 }}>
@@ -599,7 +818,43 @@ export function ComparePage({ library }: { library: Library }) {
                       <tr>
                         <th>Recording</th>
                         <th>Duration</th>
-                        <th>Agreement</th>
+                        <th
+                          aria-sort={
+                            agreementSort === 'default' ? 'none' : agreementSort
+                          }
+                        >
+                          <button
+                            className={styles.sortButton}
+                            aria-label={`Sort by agreement (${agreementSort})`}
+                            title={
+                              agreementSort === 'default'
+                                ? 'Sort ascending'
+                                : agreementSort === 'ascending'
+                                  ? 'Sort descending'
+                                  : 'Restore default order'
+                            }
+                            onClick={() => {
+                              if (selected) setSelectedKey(selected.key)
+                              setAgreementSort((order) =>
+                                order === 'default'
+                                  ? 'ascending'
+                                  : order === 'ascending'
+                                    ? 'descending'
+                                    : 'default',
+                              )
+                              setPage(1)
+                            }}
+                          >
+                            Agreement
+                            {agreementSort === 'ascending' ? (
+                              <IconArrowUp size={14} />
+                            ) : agreementSort === 'descending' ? (
+                              <IconArrowDown size={14} />
+                            ) : (
+                              <IconArrowsSort size={14} />
+                            )}
+                          </button>
+                        </th>
                         <th>Cohen&apos;s κ</th>
                         <th>Disagreements</th>
                       </tr>

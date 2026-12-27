@@ -18,6 +18,7 @@ export const ASSESSMENTS = {
   b_more_plausible: 'B more plausible',
   both_problematic: 'Both problematic',
   uncertain: 'Uncertain',
+  ignorable: 'Ignorable',
 } as const
 export interface ReviewSource {
   name: string

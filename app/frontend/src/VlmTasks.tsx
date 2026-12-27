@@ -259,7 +259,7 @@ export function TasksPage() {
               {deleteError}
             </p>
           )}
-          <div className="actions">
+          <div className="actions modalActions">
             <button
               type="button"
               onClick={() => setPendingDelete(null)}

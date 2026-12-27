@@ -84,6 +84,7 @@ export async function downloadFile(
   url: string,
   fallbackName: string,
   init?: RequestInit,
+  preferredName?: string,
 ) {
   const response = await fetch(url, init)
   if (!response.ok) {
@@ -96,9 +97,11 @@ export async function downloadFile(
   link.href = href
   const disposition = response.headers.get('Content-Disposition') || ''
   const utf8Name = disposition.match(/filename\*=UTF-8''([^;]+)/)?.[1]
-  link.download = utf8Name
-    ? decodeURIComponent(utf8Name)
-    : disposition.match(/filename="([^"]+)"/)?.[1] || fallbackName
+  link.download =
+    preferredName ||
+    (utf8Name
+      ? decodeURIComponent(utf8Name)
+      : disposition.match(/filename="([^"]+)"/)?.[1] || fallbackName)
   document.body.append(link)
   link.click()
   link.remove()

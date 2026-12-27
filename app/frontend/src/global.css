@@ -348,3 +348,8 @@ html[data-input-modality='keyboard'] [data-dropdown-trigger]:focus-visible {
     animation: none !important;
   }
 }
+
+/* Footer controls opt in so toolbars inside dialogs keep their own layout. */
+.modal .modalActions {
+  justify-content: flex-end;
+}

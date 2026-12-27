@@ -20,7 +20,9 @@ IssueType = Literal[
     "insufficient_evidence",
     "other",
 ]
-Assessment = Literal["a_more_plausible", "b_more_plausible", "both_problematic", "uncertain"]
+Assessment = Literal[
+    "a_more_plausible", "b_more_plausible", "both_problematic", "uncertain", "ignorable"
+]
 
 
 class ReviewSource(BaseModel):
@@ -47,7 +49,7 @@ class ComparisonReviewNote(BaseModel):
     side_b: ReviewSource
     issue_type: IssueType = "other"
     assessment: Assessment = "uncertain"
-    comment: str = Field(min_length=1, max_length=8000)
+    comment: str = Field(default="", max_length=8000)
     reviewer: str = Field(default="", max_length=120)
     created_at: str
     updated_at: str
@@ -61,8 +63,6 @@ class ComparisonReviewNote(BaseModel):
             raise ValueError("A diff review must reference different A/B phases.")
         self.comment = self.comment.strip()
         self.reviewer = self.reviewer.strip()
-        if not self.comment:
-            raise ValueError("Enter a review comment.")
         for value in (self.created_at, self.updated_at):
             if datetime.fromisoformat(value.replace("Z", "+00:00")).tzinfo is None:
                 raise ValueError("Review timestamps must include a timezone.")

@@ -451,7 +451,7 @@ export function DetailPage({
           onClose={() => blocker.reset()}
         >
           <p>Your annotation has unsaved changes.</p>
-          <div className="actions">
+          <div className="actions modalActions">
             <button onClick={() => blocker.reset()}>Stay</button>
             <button
               onClick={() => {

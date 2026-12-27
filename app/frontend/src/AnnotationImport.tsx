@@ -196,7 +196,7 @@ export function AnnotationImport() {
                   </tbody>
                 </table>
               </div>
-              <div className="actions">
+              <div className="actions modalActions">
                 <button
                   className="primary"
                   disabled={busy || !writes}

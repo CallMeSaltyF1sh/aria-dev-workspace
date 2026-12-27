@@ -1,12 +1,19 @@
-import { useCallback, useEffect, useRef, useState, useMemo } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useMemo,
+  type ReactNode,
+} from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useBlocker } from 'react-router-dom'
 import { IconDeviceFloppy, IconPlus, IconTrash } from '@tabler/icons-react'
 import { api } from './api'
 import { Modal } from './components'
 import { Select, SelectOption } from './Select'
 import type { CompareRecord } from './compareModel'
 import { reviewNotesKey, type ReviewNote } from './compareReviewsModel'
-import { CompareReviewExport } from './CompareReviewExport'
 
 export interface SavedSlot {
   name: string
@@ -76,12 +83,20 @@ export function CompareHistory({
   onRestore,
   onNew,
   onLoadingChange,
+  onActiveChange,
+  exportControl,
+  externallySaved,
+  onSavedNotes,
 }: {
   snapshot: Omit<ComparisonInput, 'name'>
   loading?: boolean
+  exportControl: ReactNode
+  externallySaved: SavedComparison | null
+  onSavedNotes: (value: { id: string; notes: ReviewNote[] }) => void
   onRestore: (saved: SavedComparison) => void
   onNew: () => void
   onLoadingChange: (loading: boolean) => void
+  onActiveChange: (value: { id: string; name: string }) => void
 }) {
   const client = useQueryClient()
   const [deleteCurrent, setDeleteCurrent] = useState(false)
@@ -92,7 +107,19 @@ export function CompareHistory({
   const [notice, setNotice] = useState('')
   const [activeId, setActiveId] = useState('')
   const [activeName, setActiveName] = useState('')
+  useEffect(() => {
+    onActiveChange({ id: activeId, name: activeName })
+  }, [activeId, activeName, onActiveChange])
   const [baseline, setBaseline] = useState<string | null>(null)
+  const processedExternalSave = useRef<SavedComparison | null>(null)
+  useEffect(() => {
+    if (processedExternalSave.current === externallySaved) return
+    processedExternalSave.current = externallySaved
+    if (externallySaved?.id === activeId) {
+      setBaseline(contentKey(externallySaved))
+      setNotice('Video notes saved')
+    }
+  }, [externallySaved, activeId])
   const [saveMode, setSaveMode] = useState<'current' | 'new'>('new')
   const { slot_a, slot_b } = snapshot
   const key = useMemo(
@@ -104,6 +131,50 @@ export function CompareHistory({
       ? snapshot.slot_a.records.length > 0 || snapshot.slot_b.records.length > 0
       : key !== baseline
   const [opening, setOpening] = useState(false)
+  const [pendingAction, setPendingAction] = useState<(() => void) | null>(null)
+  const [resumeAfterSave, setResumeAfterSave] = useState(false)
+  const hasUnsaved = dirty && !loading && !opening
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      hasUnsaved &&
+      (currentLocation.pathname !== nextLocation.pathname ||
+        currentLocation.search !== nextLocation.search),
+  )
+  useEffect(() => {
+    if (!hasUnsaved) return
+    const prevent = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', prevent)
+    return () => window.removeEventListener('beforeunload', prevent)
+  }, [hasUnsaved])
+  const cancelLeaving = () => {
+    setPendingAction(null)
+    setResumeAfterSave(false)
+    if (blocker.state === 'blocked') blocker.reset()
+  }
+  const continueLeaving = () => {
+    setPendingAction(null)
+    setResumeAfterSave(false)
+    if (pendingAction) pendingAction()
+    else if (blocker.state === 'blocked') blocker.proceed()
+  }
+  const requestAction = (action: () => void) => {
+    if (hasUnsaved) setPendingAction(() => action)
+    else action()
+  }
+  const openSave = () => {
+    setName((activeName || `${slot_a.name} vs ${slot_b.name}`).slice(0, 120))
+    setSaveMode(activeId ? 'current' : 'new')
+    setError('')
+    setDialog('save')
+  }
+  const closeSave = () => {
+    if (busy || opening) return
+    setDialog(null)
+    if (resumeAfterSave) cancelLeaving()
+  }
   const initialized = useRef(false)
   const requestId = useRef(0)
   const lifecycle = useRef({ mounted: true })
@@ -210,7 +281,8 @@ export function CompareHistory({
               disabled={loading || opening || busy}
               style={{ width: 240, maxWidth: '100%' }}
               onValueChange={(id) => {
-                if (id) void openComparison(id)
+                if (id && id !== activeId)
+                  requestAction(() => void openComparison(id))
               }}
             >
               <SelectOption value="" disabled>
@@ -229,10 +301,11 @@ export function CompareHistory({
         )}
         <button
           disabled={loading || opening || busy || history.isPending}
-          onClick={startNew}
+          onClick={() => requestAction(startNew)}
         >
           <IconPlus size={16} /> New comparison
         </button>
+        {exportControl}
         <button
           className="primary"
           disabled={
@@ -244,36 +317,10 @@ export function CompareHistory({
             !snapshot.slot_a.records.length ||
             !snapshot.slot_b.records.length
           }
-          onClick={() => {
-            setName(
-              (
-                activeName ||
-                `${snapshot.slot_a.name} vs ${snapshot.slot_b.name}`
-              ).slice(0, 120),
-            )
-            setSaveMode(activeId ? 'current' : 'new')
-            setError('')
-            setDialog('save')
-          }}
+          onClick={openSave}
         >
           <IconDeviceFloppy size={16} /> Save
         </button>
-        <CompareReviewExport
-          snapshot={{
-            ...snapshot,
-            name:
-              activeName || `${slot_a.name} vs ${slot_b.name}`.slice(0, 120),
-          }}
-          comparisonId={activeId}
-          disabled={
-            !snapshot.review_notes?.length ||
-            loading ||
-            opening ||
-            busy ||
-            !slot_a.records.length ||
-            !slot_b.records.length
-          }
-        />
         {activeId && (
           <button
             className="danger"
@@ -316,7 +363,7 @@ export function CompareHistory({
               Unsaved changes to this comparison will also be discarded.
             </p>
           )}
-          <div className="actions">
+          <div className="actions modalActions">
             <button
               disabled={busy || opening}
               onClick={() => setDeleteCurrent(false)}
@@ -343,13 +390,34 @@ export function CompareHistory({
           )}
         </Modal>
       )}
+      {(blocker.state === 'blocked' || pendingAction) && !dialog && (
+        <Modal title="Save comparison before leaving?" onClose={cancelLeaving}>
+          <p>You have unsaved changes, including any staged review notes.</p>
+          <div className="actions modalActions">
+            <button onClick={cancelLeaving}>Stay</button>
+            <button onClick={continueLeaving}>Discard changes</button>
+            <button
+              className="primary"
+              disabled={
+                busy || !slot_a.records.length || !slot_b.records.length
+              }
+              onClick={() => {
+                setResumeAfterSave(true)
+                openSave()
+              }}
+            >
+              Save and continue
+            </button>
+          </div>
+          {(!slot_a.records.length || !slot_b.records.length) && (
+            <p className="small muted">
+              Load both annotation sets before saving.
+            </p>
+          )}
+        </Modal>
+      )}
       {dialog && (
-        <Modal
-          title="Save comparison"
-          onClose={() => {
-            if (!busy && !opening) setDialog(null)
-          }}
-        >
+        <Modal title="Save comparison" onClose={closeSave}>
           <form
             className="stack"
             onSubmit={(e) => {
@@ -366,9 +434,14 @@ export function CompareHistory({
                 initialized.current = true
                 setActiveId(created.id)
                 setActiveName(created.name)
+                onSavedNotes({
+                  id: created.id,
+                  notes: snapshot.review_notes || [],
+                })
                 setBaseline(key)
                 setNotice('Comparison saved')
                 setDialog(null)
+                if (resumeAfterSave) continueLeaving()
               })
             }}
           >
@@ -412,11 +485,11 @@ export function CompareHistory({
                 : 'Creates a new comparison and keeps existing saved records unchanged.'}{' '}
               Data stays in this local workspace. Video files are not copied.
             </p>
-            <div className="actions">
+            <div className="actions modalActions">
               <button
                 type="button"
                 disabled={busy || opening}
-                onClick={() => setDialog(null)}
+                onClick={closeSave}
               >
                 Cancel
               </button>
